@@ -1,0 +1,198 @@
+from datetime import date, datetime
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
+
+
+class ORM(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+
+# ---- auth
+class TokenPair(BaseModel):
+    access_token: str
+    refresh_token: str
+    token_type: str = "bearer"
+
+
+class RefreshIn(BaseModel):
+    refresh_token: str
+
+
+class UserOut(ORM):
+    id: int
+    email: EmailStr
+    full_name: str
+    role: str
+
+
+class MeOut(UserOut):
+    student_id: int | None = None
+    student_code: str | None = None
+
+
+# ---- admin
+class UserCreate(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=8)
+    full_name: str
+    role: str = Field(pattern="^(admin|lecturer|student)$")
+    student_code: str | None = None
+
+
+class ClassCreate(BaseModel):
+    course_code: str
+    name: str
+    semester: str
+    semester_end: date
+    lecturer_id: int
+    late_after_minutes: int = Field(default=10, ge=0, le=120)
+    detect_left_early: bool = False
+
+
+class ClassOut(ORM):
+    id: int
+    course_code: str
+    name: str
+    semester: str
+    semester_end: date
+    lecturer_id: int
+    late_after_minutes: int
+    detect_left_early: bool
+
+
+class EnrollmentIn(BaseModel):
+    student_codes: list[str]
+
+
+class StudentOut(ORM):
+    id: int
+    student_code: str
+    full_name: str
+
+
+class RosterEntry(StudentOut):
+    has_face: bool
+
+
+# ---- sessions & rounds
+class SessionCreate(BaseModel):
+    late_after_minutes: int | None = Field(default=None, ge=0, le=120)
+
+
+class RoundOut(ORM):
+    id: int
+    session_id: int
+    round_no: int
+    taken_at: datetime
+    status: str
+
+
+class SessionOut(ORM):
+    id: int
+    class_id: int
+    started_at: datetime
+    late_after_minutes: int
+    status: str
+    closed_at: datetime | None
+    rounds: list[RoundOut] = []
+
+
+class PhotoOut(ORM):
+    id: int
+    round_id: int
+    status: str
+    width: int | None
+    height: int | None
+    error: str | None
+    url: str | None = None
+
+
+class DetectionOut(ORM):
+    id: int
+    photo_id: int
+    bbox: list[float]
+    quality: float
+    matched_student_id: int | None
+    score: float
+    decision: str
+
+
+class RoundResult(BaseModel):
+    round: RoundOut
+    photos: list[PhotoOut]
+    detections: list[DetectionOut]
+    proposed_present_ids: list[int]
+    needs_review_ids: list[int]
+    previously_seen_ids: list[int]
+    roster: list[RosterEntry]
+
+
+class RoundConfirmIn(BaseModel):
+    present_student_ids: list[int]
+
+
+class AttendanceRow(BaseModel):
+    student_id: int
+    student_code: str
+    full_name: str
+    status: str
+    check_in_at: datetime | None
+    first_seen_round_no: int | None
+    overridden: bool
+    note: str | None
+
+
+class AttendancePatchItem(BaseModel):
+    student_id: int
+    status: str | None = Field(default=None, pattern="^(present|late|absent|excused|left_early)$")
+    note: str | None = Field(default=None, max_length=500)
+
+
+class AttendancePatchIn(BaseModel):
+    items: list[AttendancePatchItem]
+
+
+class SuggestionOut(ORM):
+    id: int
+    detection_id: int
+    student_id: int
+    round_id: int
+    score: float
+    status: str
+
+
+class SuggestionDecisionIn(BaseModel):
+    accept: bool
+
+
+# ---- students
+class ConsentOut(ORM):
+    version: str
+    accepted_at: datetime
+    revoked_at: datetime | None
+
+
+class EnrollmentResult(BaseModel):
+    profiles_saved: int
+    model_version: str
+
+
+class MyAttendanceRow(BaseModel):
+    session_id: int
+    class_id: int
+    class_name: str
+    started_at: datetime
+    status: str
+    check_in_at: datetime | None
+
+
+class AppealIn(BaseModel):
+    reason: str = Field(min_length=5, max_length=1000)
+
+
+class AppealOut(ORM):
+    id: int
+    session_id: int
+    student_id: int
+    reason: str
+    status: str

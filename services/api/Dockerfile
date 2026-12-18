@@ -1,0 +1,24 @@
+# One image for the API and the AI worker (both need face_ai + InsightFace).
+
+# Build stage: the full python image has gcc, needed to compile insightface.
+FROM python:3.11 AS build
+ENV PIP_NO_CACHE_DIR=1
+WORKDIR /src
+COPY services/ai /src/ai
+COPY services/api/pyproject.toml /src/api/pyproject.toml
+COPY services/api/app /src/api/app
+RUN pip wheel --wheel-dir /wheels "/src/ai[insightface]" /src/api
+
+# Runtime stage: slim, no compiler.
+FROM python:3.11-slim
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
+COPY --from=build /wheels /wheels
+RUN pip install --no-index --find-links=/wheels /wheels/*.whl && rm -rf /wheels
+WORKDIR /srv/api
+COPY services/api/alembic.ini ./alembic.ini
+COPY services/api/alembic ./alembic
+RUN useradd --create-home app && mkdir -p /srv/api/data && chown -R app /srv/api/data
+USER app
+# InsightFace downloads buffalo_l to ~/.insightface on first use; mount a volume there.
+EXPOSE 8000
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers"]

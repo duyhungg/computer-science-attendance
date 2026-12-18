@@ -1,0 +1,38 @@
+[project]
+name = "face-ai"
+version = "0.1.0"
+description = "Face detection, embedding and matching for the attendance system"
+requires-python = ">=3.11"
+dependencies = [
+  "numpy>=1.26",
+  "scipy>=1.11",
+  "pillow>=10",
+  "pillow-heif>=0.18",
+]
+
+[project.optional-dependencies]
+insightface = [
+  "insightface>=0.7.3",
+  "onnxruntime>=1.17",
+  "opencv-python-headless>=4.9",
+]
+dev = ["pytest>=8", "ruff>=0.5", "mypy>=1.10"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["face_ai*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+ignore_missing_imports = true

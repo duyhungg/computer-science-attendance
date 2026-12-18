@@ -12,10 +12,9 @@ File này là luật chung cho mọi người và mọi AI coding assistant (Cla
 
 ```
 attendance/
-  apps/web/          # Next.js + TypeScript (frontend)
+  apps/web/          # Next.js + TypeScript (frontend); type API sinh từ OpenAPI ở src/generated/
   services/api/      # FastAPI (REST, auth, nghiệp vụ)
-  services/ai/       # worker nhận diện, interface FaceEngine
-  packages/shared/   # type/schema dùng chung, sinh từ OpenAPI
+  services/ai/       # thư viện face_ai: interface FaceEngine, matching (worker chạy trong services/api)
   infra/             # docker-compose, Dockerfile, Caddy, cấu hình deploy
   eval/              # script + manifest tập kiểm thử (KHÔNG chứa ảnh)
   docs/              # ADR (docs/adr/), sơ đồ, hướng dẫn
@@ -32,7 +31,7 @@ Không tạo thư mục cấp cao mới khi chưa có ADR.
 | AI | InsightFace (SCRFD + ArcFace), ONNX Runtime, OpenCV, NumPy |
 | Hàng đợi | Redis + RQ (hoặc Celery) |
 | CSDL | PostgreSQL 16 + pgvector |
-| Lưu ảnh | MinIO / S3 / Cloudflare R2, bucket private |
+| Lưu ảnh | Volume Docker trên VPS (mặc định) hoặc S3 / Cloudflare R2, luôn private |
 | Hạ tầng | Docker Compose, Caddy (HTTPS), GitHub Actions |
 
 Thêm thư viện mới: ghi lý do trong mô tả PR. Đổi một dòng trong bảng trên: cần ADR.
@@ -48,7 +47,7 @@ Thêm thư viện mới: ghi lý do trong mô tả PR. Đổi một dòng trong 
   - không thấy ở round nào → `absent` (giảng viên có thể đổi thành `excused`)
   - tùy chọn theo lớp: có ở round đầu nhưng không ở round cuối → `left_early`
 - Chỉnh sửa tay của giảng viên (`overridden_by`) luôn thắng kết quả tính tự động và phải ghi `audit_logs`.
-- Round sau chỉ so khớp với sinh viên **chưa** được ghi nhận, nhưng vẫn lưu mọi detection.
+- Mỗi round so khớp với **toàn bộ** sinh viên của lớp (cần để phát hiện về sớm); giao diện đánh dấu "mới" cho người chưa được ghi nhận ở các round trước. Mọi detection đều được lưu.
 - Sau khi `POST /sessions/{id}/close` thì không mở thêm round; sửa sau đó chỉ qua khiếu nại/admin.
 - **Sinh viên đăng ký khuôn mặt muộn** (sau khi lượt đã chụp):
   - Detection không khớp ai = "mặt lạ": lưu bbox + embedding (không lưu ảnh cắt), có `expires_at` = 30 ngày sau khi học kỳ kết thúc, hết hạn thì xóa.
@@ -95,13 +94,13 @@ Dữ liệu khuôn mặt là dữ liệu cá nhân nhạy cảm (Luật Bảo v�
 **Python (services/api, services/ai)**
 - Type hint bắt buộc; `ruff` (lint + format) và `mypy` phải sạch.
 - Pydantic schema cho mọi request/response; không trả model ORM ra ngoài.
-- Route handler mỏng: logic nghiệp vụ ở `services/`, truy cập DB ở `repositories/`.
+- Route handler (`app/api/`) mỏng: logic nghiệp vụ và truy cập DB ở `app/services/`, logic thuần không I/O ở `app/domain/`.
 - Đổi schema DB chỉ qua migration Alembic; không sửa tay DB.
 - Việc nặng (nhận diện, xuất báo cáo) chạy ở worker qua hàng đợi, không chạy trong request.
 
 **TypeScript (apps/web)**
 - `strict: true`; không dùng `any` nếu không có comment lý do.
-- Gọi API qua client sinh từ OpenAPI trong `packages/shared`, không tự viết fetch rời rạc.
+- Gọi API qua `src/lib/api.ts`, dùng type sinh từ OpenAPI (`src/generated/api-types.ts`). Đổi API backend thì chạy `python -m app.export_openapi` rồi `npm run gen:api`.
 - Giao diện ưu tiên điện thoại (giảng viên chụp ảnh trên điện thoại).
 
 ## 8. Kiểm thử
@@ -121,10 +120,11 @@ Dữ liệu khuôn mặt là dữ liệu cá nhân nhạy cảm (Luật Bảo v�
 
 ```bash
 docker compose up -d                      # chạy toàn bộ hệ thống local
-docker compose exec api alembic upgrade head
-docker compose exec api pytest
-docker compose exec ai python -m eval.run  # đánh giá model trên tập kiểm thử
-cd apps/web && npm run lint && npm run typecheck && npm test
+cd services/api && pytest                 # cần Postgres có pgvector, xem README
+cd services/ai && pytest
+ruff check services && ruff format --check services && (cd services/api && mypy app)
+python eval/run.py --engine insightface   # đánh giá model trên tập kiểm thử
+cd apps/web && npm run lint && npm run typecheck && npm run build
 ```
 
 (Cập nhật mục này khi lệnh thật thay đổi.)

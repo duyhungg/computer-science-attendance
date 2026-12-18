@@ -1,1 +1,70 @@
-# computer-science-attendance
+# Attendance: điểm danh lớp học bằng khuôn mặt
+
+Giảng viên chụp ảnh lớp, hệ thống nhận diện khuôn mặt và đề xuất danh sách có mặt; giảng viên xác nhận rồi chốt. Một buổi có nhiều lượt điểm danh để ghi nhận sinh viên đi trễ, và sinh viên đăng ký khuôn mặt muộn vẫn được đối chiếu lại với ảnh cũ.
+
+Quy tắc dự án: [CLAUDE.md](CLAUDE.md). Quyết định kiến trúc: [docs/adr](docs/adr).
+
+## Thành phần
+
+| Thư mục | Nội dung |
+| --- | --- |
+| `services/api` | FastAPI: auth, lớp, buổi, lượt, nhận diện (worker RQ), báo cáo Excel |
+| `services/ai` | Thư viện `face_ai`: `FaceEngine` (InsightFace hoặc Fake), matching Hungarian + 2 ngưỡng |
+| `apps/web` | Next.js: trang giảng viên và sinh viên |
+| `infra` | Caddy (HTTPS, reverse proxy) |
+| `eval` | Script đánh giá model trên ảnh lớp thật có nhãn |
+
+## Chạy bằng Docker (khuyến nghị)
+
+```bash
+cp .env.example .env          # sửa mọi mật khẩu / secret
+docker compose up -d --build
+docker compose exec api python -m app.cli create-admin admin@truong.edu MatKhauManh "Quản trị"
+# hoặc dữ liệu demo (mật khẩu demo12345): docker compose exec api python -m app.seed_demo
+```
+
+Mở http://localhost. Lần đầu xử lý ảnh, worker tải model `buffalo_l` (~280 MB) vào volume `models`.
+Tài liệu API (Swagger) có ở http://localhost:8000/docs khi chạy dev; bản Docker không mở ra ngoài.
+
+Muốn thử giao diện mà không cần model: đặt `FACE_ENGINE=fake` trong `.env` (mỗi dải màu đặc trong ảnh được coi là một khuôn mặt).
+
+## Chạy dev không cần Docker
+
+Cần Python 3.11+, Node 22, PostgreSQL 16 có extension `pgvector`, Redis.
+
+```bash
+# Backend
+python -m venv .venv && source .venv/bin/activate
+pip install -e "services/ai[dev,insightface]" -e "services/api[dev]"
+cd services/api
+export DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5432/attendance
+export QUEUE_BACKEND=sync FACE_ENGINE=insightface STORAGE_BACKEND=local JWT_SECRET=$(openssl rand -hex 32)
+alembic upgrade head && python -m app.seed_demo
+uvicorn app.main:app --reload --port 8000
+
+# Frontend (terminal khác)
+cd apps/web && npm install && npm run dev     # http://localhost:3000, /api được proxy sang :8000
+```
+
+`QUEUE_BACKEND=sync` xử lý ảnh ngay trong request (tiện khi dev). Production dùng `rq` + `python -m app.worker.run`.
+
+## Kiểm thử
+
+```bash
+createdb attendance_test && psql attendance_test -c "CREATE EXTENSION vector"
+cd services/api && pytest      # 16 test, dùng FakeEngine + Postgres thật
+cd services/ai && pytest       # 8 test matching
+```
+
+## Deploy lên web (1 VPS)
+
+1. VPS 4 vCPU / 8 GB RAM, cài Docker. Trỏ tên miền về IP của VPS.
+2. `git clone`, tạo `.env` với `DOMAIN=diemdanh.ten-mien.vn`, `CORS_ORIGINS=https://diemdanh.ten-mien.vn` và secret mạnh.
+3. `docker compose up -d --build`. Caddy tự xin chứng chỉ HTTPS.
+4. Đặt cron hằng ngày: `docker compose exec -T api python -m app.worker.cleanup` (xóa ảnh và mặt lạ hết hạn).
+5. Backup Postgres hằng ngày (`pg_dump`) ra nơi khác.
+
+## Lưu ý
+
+- Trọng số InsightFace `buffalo_l` chỉ dùng cho mục đích phi thương mại.
+- Ngưỡng `MATCH_THRESHOLD_HIGH/LOW` phải chỉnh lại bằng `eval/run.py` trên ảnh lớp thật trước khi dùng chính thức.

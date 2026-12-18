@@ -31,3 +31,7 @@ dist/
 .DS_Store
 .idea/
 .vscode/
+eval/manifest.json
+*.tsbuildinfo
+next-env.d.ts
+*.egg-info/
