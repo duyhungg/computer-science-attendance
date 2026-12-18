@@ -42,8 +42,11 @@ services:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
 
+  # api, migrate and worker share ONE image (attendance-api:local): `docker compose build api`
+  # updates all three. Separate images let migrate/worker run stale code after a deploy.
   migrate:
     build: { context: ., dockerfile: services/api/Dockerfile }
+    image: attendance-api:local
     command: alembic upgrade head
     environment: *api-env
     depends_on:
@@ -51,6 +54,7 @@ services:
 
   api:
     build: { context: ., dockerfile: services/api/Dockerfile }
+    image: attendance-api:local
     environment: *api-env
     volumes: [models:/home/app/.insightface, photos:/srv/api/data]
     depends_on:
@@ -62,6 +66,7 @@ services:
 
   worker:
     build: { context: ., dockerfile: services/api/Dockerfile }
+    image: attendance-api:local
     command: python -m app.worker.run
     environment: *api-env
     volumes: [models:/home/app/.insightface, photos:/srv/api/data]
