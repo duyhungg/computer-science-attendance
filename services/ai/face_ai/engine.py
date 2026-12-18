@@ -52,6 +52,21 @@ def load_image(data: bytes, max_side: int = 2560) -> Image.Image:
     return img
 
 
+def pad_to_shrink(image: Image.Image, factor: float = 2.5) -> tuple[Image.Image, tuple[int, int]]:
+    """Centre `image` on a neutral canvas `factor` times larger.
+
+    Detectors run at a fixed input size and miss faces that fill most of the frame (close-up
+    selfies). Padding makes such a face relatively smaller. Returns the canvas and the (x, y)
+    offset to subtract from boxes found on it.
+    """
+    w, h = image.size
+    cw, ch = round(w * factor), round(h * factor)
+    canvas = Image.new("RGB", (cw, ch), (128, 128, 128))
+    offset = ((cw - w) // 2, (ch - h) // 2)
+    canvas.paste(image.convert("RGB"), offset)
+    return canvas, offset
+
+
 def l2_normalize(v: NDArray[np.float32]) -> NDArray[np.float32]:
     n = float(np.linalg.norm(v))
     return (v / n).astype(np.float32) if n > 0 else v.astype(np.float32)

@@ -42,3 +42,4 @@ backups/
 *.tar.gz
 *.zip
 _to_delete/
+eval/rounds.json

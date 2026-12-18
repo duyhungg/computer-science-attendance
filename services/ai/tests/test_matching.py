@@ -118,3 +118,16 @@ def test_different_students_in_different_photos() -> None:
 def test_groups_length_must_match() -> None:
     with pytest.raises(ValueError):
         match_faces([vec(1)], [1.0], {}, TH, groups=[1, 2])
+
+
+def test_pad_to_shrink_centres_image_and_reports_offset() -> None:
+    from PIL import Image
+
+    from face_ai.engine import pad_to_shrink
+
+    img = Image.new("RGB", (100, 40), (255, 0, 0))
+    canvas, (ox, oy) = pad_to_shrink(img, factor=2.5)
+    assert canvas.size == (250, 100)
+    assert (ox, oy) == (75, 30)
+    assert canvas.getpixel((ox, oy)) == (255, 0, 0)
+    assert canvas.getpixel((ox - 1, oy)) == (128, 128, 128)

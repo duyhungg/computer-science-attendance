@@ -124,6 +124,7 @@ cd services/api && pytest                 # cần Postgres có pgvector, xem REA
 cd services/ai && pytest
 ruff check services && ruff format --check services && (cd services/api && mypy app)
 python eval/run.py --engine insightface   # đánh giá model trên tập kiểm thử
+python eval/synthetic.py                  # dựng tập kiểm thử tổng hợp (DigiFace-1M) khi chưa có ảnh thật
 cd apps/web && npm run lint && npm run typecheck && npm run build
 ```
 

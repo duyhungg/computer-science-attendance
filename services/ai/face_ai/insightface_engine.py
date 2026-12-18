@@ -11,7 +11,7 @@ import os
 import numpy as np
 from PIL import Image
 
-from face_ai.engine import DetectedFace, l2_normalize
+from face_ai.engine import DetectedFace, l2_normalize, pad_to_shrink
 from face_ai.quality import face_quality
 
 MODEL_NAME = os.environ.get("INSIGHTFACE_MODEL", "buffalo_l")
@@ -38,13 +38,23 @@ class InsightFaceEngine:
         self.model_version = model_version()
 
     def analyze(self, image: Image.Image) -> list[DetectedFace]:
+        faces = self._detect(image, (0, 0))
+        if not faces:
+            # The detector input is DET_SIZE wide, so a face filling ~40%+ of the frame (a close
+            # selfie) is too big to be found. Retry with the photo shrunk inside a padded canvas.
+            padded, offset = pad_to_shrink(image)
+            faces = self._detect(padded, offset)
+        return faces
+
+    def _detect(self, image: Image.Image, offset: tuple[int, int]) -> list[DetectedFace]:
         bgr = np.asarray(image.convert("RGB"))[:, :, ::-1].copy()
+        ox, oy = offset
         results: list[DetectedFace] = []
         for f in self._app.get(bgr):
             x1, y1, x2, y2 = (float(v) for v in f.bbox)
             results.append(
                 DetectedFace(
-                    bbox=(x1, y1, x2, y2),
+                    bbox=(x1 - ox, y1 - oy, x2 - ox, y2 - oy),
                     det_score=float(f.det_score),
                     quality=face_quality(
                         width=x2 - x1,
