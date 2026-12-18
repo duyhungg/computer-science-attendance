@@ -20,7 +20,8 @@ class RefreshIn(BaseModel):
 
 class UserOut(ORM):
     id: int
-    email: EmailStr
+    # Plain str on output: stored addresses are not re-validated (e.g. admin@x.local)
+    email: str
     full_name: str
     role: str
 

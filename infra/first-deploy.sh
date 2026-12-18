@@ -59,8 +59,8 @@ echo "== 5/5 Admin account + daily jobs"
 ADMIN_FILE=/root/attendance-admin.txt
 if [ ! -f "$ADMIN_FILE" ]; then
   ADMIN_PASS="$(openssl rand -base64 12 | tr -d '/+=')"
-  docker compose exec -T api python -m app.cli create-admin admin@attendance.local "$ADMIN_PASS" "Admin"
-  printf 'email: admin@attendance.local\npassword: %s\n' "$ADMIN_PASS" > "$ADMIN_FILE"
+  docker compose exec -T api python -m app.cli create-admin admin@topedge.io.vn "$ADMIN_PASS" "Admin"
+  printf 'email: admin@topedge.io.vn\npassword: %s\n' "$ADMIN_PASS" > "$ADMIN_FILE"
   chmod 600 "$ADMIN_FILE"
 fi
 REPO="$(pwd)"
