@@ -1,6 +1,6 @@
 # ADR 0002: Duyệt đề xuất bổ sung (đăng ký muộn) cho buổi đã chốt
 
-- Trạng thái: Đề xuất (chờ chủ dự án duyệt)
+- Trạng thái: Chấp nhận (chủ dự án duyệt ngày 2026-12-19)
 - Ngày: 2026-12-19
 
 ## Bối cảnh
@@ -23,5 +23,4 @@ Nếu áp quy tắc 1 cứng, quy tắc 2 sẽ không bao giờ có tác dụng.
 
 ## Hệ quả
 
-- Cần sửa câu ở CLAUDE.md §4 thành: "sửa sau đó chỉ qua khiếu nại/admin, **trừ** duyệt đề xuất bổ sung từ đăng ký muộn (ADR 0002)".
-- Nếu không chấp nhận: thêm kiểm tra `sess.status == closed` trong `session_service.decide_suggestion`, chỉ cho admin duyệt.
+- CLAUDE.md §4 đã ghi ngoại lệ này.

@@ -48,7 +48,7 @@ Thêm thư viện mới: ghi lý do trong mô tả PR. Đổi một dòng trong 
   - tùy chọn theo lớp: có ở round đầu nhưng không ở round cuối → `left_early`
 - Chỉnh sửa tay của giảng viên (`overridden_by`) luôn thắng kết quả tính tự động và phải ghi `audit_logs`.
 - Mỗi round so khớp với **toàn bộ** sinh viên của lớp (cần để phát hiện về sớm); giao diện đánh dấu "mới" cho người chưa được ghi nhận ở các round trước. Mọi detection đều được lưu.
-- Sau khi `POST /sessions/{id}/close` thì không mở thêm round; sửa sau đó chỉ qua khiếu nại/admin (ngoại lệ đang chờ duyệt: đề xuất bổ sung từ đăng ký muộn, xem ADR 0002).
+- Sau khi `POST /sessions/{id}/close` thì không mở thêm round; sửa sau đó chỉ qua khiếu nại/admin (ngoại lệ: giảng viên được duyệt đề xuất bổ sung từ đăng ký muộn, xem ADR 0002).
 - **Sinh viên đăng ký khuôn mặt muộn** (sau khi lượt đã chụp):
   - Detection không khớp ai = "mặt lạ": lưu bbox + embedding (không lưu ảnh cắt), có `expires_at` = 30 ngày sau khi học kỳ kết thúc, hết hạn thì xóa.
   - Khi sinh viên đăng ký xong, job `rematch_unknown_faces(student_id)` đối chiếu với mặt lạ của các lớp em đó học, chỉ trong các buổi còn hạn lưu (cả học kỳ).
