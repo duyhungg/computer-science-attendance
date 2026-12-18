@@ -21,4 +21,9 @@ RUN useradd --create-home app && mkdir -p /srv/api/data && chown -R app /srv/api
 USER app
 # InsightFace downloads buffalo_l to ~/.insightface on first use; mount a volume there.
 EXPOSE 8000
+# The API is only reachable through Caddy on the internal Docker network (no published port),
+# so trust X-Forwarded-For from any peer there. Without this, every request looks like it
+# comes from Caddy and per-IP rate limits apply to the whole school at once.
+# Narrow it (e.g. to Caddy's subnet) if the API port is ever published.
+ENV FORWARDED_ALLOW_IPS="*"
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers"]

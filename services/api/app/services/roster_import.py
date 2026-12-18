@@ -216,6 +216,7 @@ def import_roster(
                 password_hash=hash_password(password),
                 full_name=s.full_name,
                 role=Role.STUDENT,
+                must_change_password=True,
             )
             db.add(user)
             db.flush()

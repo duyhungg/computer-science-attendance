@@ -1,112 +1,302 @@
 "use client";
 
+import {
+  ArrowLeftIcon,
+  CalendarIcon,
+  ChartColumnIcon,
+  ChevronRightIcon,
+  DownloadIcon,
+  PlayIcon,
+  ScanFaceIcon,
+  SearchIcon,
+  TriangleAlertIcon,
+  UsersIcon,
+} from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
+import { EmptyState, ErrorAlert, PageHeader, StatTile } from "@/components/app";
+import { AbsenceRanking, SessionTrendChart, StatusBar } from "@/components/charts";
 import { Shell } from "@/components/Shell";
-import { Badge, Button, Card, ErrorText } from "@/components/ui";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api, downloadFile } from "@/lib/api";
-import { formatTime } from "@/lib/labels";
-import type { ClassOut, RosterEntry, SessionOut } from "@/lib/types";
+import { STATUS_ORDER, attendanceRate, formatTime } from "@/lib/labels";
+import type { ClassOut, ClassStats, RosterEntry, SessionOut } from "@/lib/types";
 
 function ClassDetail({ classId }: { classId: string }) {
   const router = useRouter();
   const [cls, setCls] = useState<ClassOut | null>(null);
   const [roster, setRoster] = useState<RosterEntry[]>([]);
   const [sessions, setSessions] = useState<SessionOut[]>([]);
+  const [stats, setStats] = useState<ClassStats | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [opening, setOpening] = useState(false);
 
   useEffect(() => {
     Promise.all([
       api<ClassOut>(`/classes/${classId}`),
       api<RosterEntry[]>(`/classes/${classId}/roster`),
       api<SessionOut[]>(`/classes/${classId}/sessions`),
+      api<ClassStats>(`/classes/${classId}/stats`),
     ])
-      .then(([c, r, s]) => {
+      .then(([c, r, s, st]) => {
         setCls(c);
         setRoster(r);
         setSessions(s);
+        setStats(st);
       })
       .catch((e: Error) => setError(e.message));
   }, [classId]);
 
   async function openSession() {
+    setOpening(true);
     try {
       const s = await api<SessionOut>(`/classes/${classId}/sessions`, { method: "POST", body: "{}" });
       router.push(`/lecturer/sessions/${s.id}`);
     } catch (e) {
-      setError((e as Error).message);
+      toast.error((e as Error).message);
+      setOpening(false);
     }
   }
 
+  const totals = useMemo(() => {
+    const out: Record<string, number> = {};
+    for (const s of stats?.sessions ?? []) for (const k of STATUS_ORDER) out[k] = (out[k] ?? 0) + (s.counts[k] ?? 0);
+    return out;
+  }, [stats]);
+  const perStudent = useMemo(() => new Map(stats?.students.map((s) => [s.student_id, s.counts]) ?? []), [stats]);
+  const rate = attendanceRate(totals);
   const missingFace = roster.filter((r) => !r.has_face);
+  const openSessions = sessions.filter((s) => s.status !== "closed");
+  const q = query.trim().toLowerCase();
+  const filtered = q
+    ? roster.filter((r) => r.student_code.toLowerCase().includes(q) || r.full_name.toLowerCase().includes(q))
+    : roster;
+
+  if (!cls) {
+    return error ? (
+      <ErrorAlert error={error} />
+    ) : (
+      <div className="space-y-4">
+        <Skeleton className="h-10 w-72" />
+        <Skeleton className="h-28" />
+        <Skeleton className="h-72" />
+      </div>
+    );
+  }
 
   return (
     <>
-      <ErrorText error={error} />
-      {cls && (
-        <Card
-          title={`${cls.course_code} · ${cls.name}`}
-          actions={
-            <div className="flex gap-2">
-              <Button
-                variant="secondary"
-                onClick={() => downloadFile(`/classes/${classId}/report.xlsx`, `chuyen-can-${cls.course_code}.xlsx`)}
-              >
-                Xuất Excel
-              </Button>
-              <Button onClick={openSession}>Mở buổi học</Button>
-            </div>
-          }
-        >
-          <p className="text-sm text-slate-600">
-            {roster.length} sinh viên · tính trễ sau {cls.late_after_minutes} phút
-          </p>
-          {missingFace.length > 0 && (
-            <p className="mt-2 rounded-lg bg-amber-50 p-2 text-sm text-amber-800">
-              {missingFace.length} sinh viên chưa đăng ký khuôn mặt:{" "}
-              {missingFace.map((s) => s.student_code).join(", ")}
-            </p>
-          )}
-        </Card>
+      <PageHeader
+        eyebrow={
+          <Link href="/lecturer" className="inline-flex items-center gap-1 hover:text-foreground">
+            <ArrowLeftIcon className="size-4" /> Lớp học
+          </Link>
+        }
+        title={
+          <span className="flex items-center gap-2">
+            <Badge variant="accent" className="text-sm">
+              {cls.course_code}
+            </Badge>
+            {cls.name}
+          </span>
+        }
+        description={`Học kỳ ${cls.semester} · tính trễ sau ${cls.late_after_minutes} phút`}
+        actions={
+          <>
+            <Button
+              variant="outline"
+              onClick={() =>
+                downloadFile(`/classes/${classId}/report.xlsx`, `chuyen-can-${cls.course_code}.xlsx`).catch((e: Error) =>
+                  toast.error(e.message),
+                )
+              }
+            >
+              <DownloadIcon /> Xuất Excel
+            </Button>
+            <Button onClick={() => void openSession()} disabled={opening}>
+              <PlayIcon /> Mở buổi học
+            </Button>
+          </>
+        }
+      />
+      <ErrorAlert error={error} />
+
+      {openSessions.length > 0 && (
+        <Alert variant="info">
+          <CalendarIcon />
+          <AlertTitle>Có buổi học đang mở</AlertTitle>
+          <AlertDescription>
+            <Link href={`/lecturer/sessions/${openSessions[0].id}`} className="font-medium underline underline-offset-4">
+              Tiếp tục buổi {formatTime(openSessions[0].started_at)}
+            </Link>
+          </AlertDescription>
+        </Alert>
       )}
-      <Card title="Các buổi học">
-        {sessions.length === 0 && <p className="text-sm text-slate-500">Chưa có buổi nào.</p>}
-        <ul className="divide-y">
-          {sessions.map((s) => (
-            <li key={s.id}>
-              <Link href={`/lecturer/sessions/${s.id}`} className="flex justify-between py-3 hover:text-indigo-600">
-                <span>{formatTime(s.started_at)}</span>
-                <span className="flex items-center gap-2 text-sm text-slate-500">
-                  {s.rounds?.length ?? 0} lượt
-                  <Badge className={s.status === "closed" ? "bg-slate-100" : "bg-emerald-100 text-emerald-800"}>
-                    {s.status === "closed" ? "Đã chốt" : "Đang mở"}
-                  </Badge>
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </Card>
-      <Card title="Danh sách lớp">
-        <table className="w-full text-sm">
-          <tbody className="divide-y">
-            {roster.map((r) => (
-              <tr key={r.id}>
-                <td className="py-2">{r.student_code}</td>
-                <td>{r.full_name}</td>
-                <td className="text-right">
-                  {r.has_face ? (
-                    <Badge className="bg-emerald-100 text-emerald-800">Đã đăng ký mặt</Badge>
-                  ) : (
-                    <Badge className="bg-amber-100 text-amber-800">Chưa đăng ký</Badge>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </Card>
+      {missingFace.length > 0 && (
+        <Alert variant="warning">
+          <TriangleAlertIcon />
+          <AlertTitle>{missingFace.length} sinh viên chưa đăng ký khuôn mặt</AlertTitle>
+          <AlertDescription>
+            <p>Những sinh viên này sẽ cần điểm danh tay cho đến khi đăng ký: {missingFace.map((s) => s.student_code).join(", ")}</p>
+          </AlertDescription>
+        </Alert>
+      )}
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatTile label="Sinh viên" value={roster.length} icon={UsersIcon} />
+        <StatTile label="Đã đăng ký mặt" value={roster.length - missingFace.length} icon={ScanFaceIcon} hint={`trên ${roster.length}`} />
+        <StatTile label="Buổi đã chốt" value={stats?.closed_sessions ?? null} icon={CalendarIcon} />
+        <StatTile
+          label="Tỉ lệ chuyên cần"
+          value={rate === null ? null : Math.round(rate * 100)}
+          suffix="%"
+          icon={ChartColumnIcon}
+          tone="primary"
+        />
+      </div>
+
+      <Tabs defaultValue="overview">
+        <TabsList>
+          <TabsTrigger value="overview">
+            <ChartColumnIcon /> Tổng quan
+          </TabsTrigger>
+          <TabsTrigger value="sessions">
+            <CalendarIcon /> Buổi học ({sessions.length})
+          </TabsTrigger>
+          <TabsTrigger value="students">
+            <UsersIcon /> Sinh viên
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="overview" className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
+          <Card>
+            <CardHeader>
+              <CardTitle>Chuyên cần theo buổi</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {stats && stats.sessions.length > 0 ? (
+                <SessionTrendChart sessions={stats.sessions} />
+              ) : (
+                <EmptyState icon={ChartColumnIcon} title="Chưa có buổi nào được chốt" description="Biểu đồ xuất hiện sau khi bạn chốt buổi học đầu tiên." />
+              )}
+            </CardContent>
+          </Card>
+          <div className="grid gap-4">
+            <Card>
+              <CardHeader>
+                <CardTitle>Tổng cả học kỳ</CardTitle>
+                <CardDescription>Lượt sinh viên theo trạng thái</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <StatusBar counts={totals} />
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader>
+                <CardTitle>Vắng nhiều nhất</CardTitle>
+                <CardDescription>Cần liên hệ sớm</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <AbsenceRanking students={stats?.students ?? []} />
+              </CardContent>
+            </Card>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="sessions">
+          <Card className="py-2">
+            {sessions.length === 0 ? (
+              <CardContent className="py-4">
+                <EmptyState
+                  icon={CalendarIcon}
+                  title="Chưa có buổi học"
+                  description="Bấm “Mở buổi học” khi bắt đầu tiết để chụp ảnh điểm danh."
+                />
+              </CardContent>
+            ) : (
+              <ul className="divide-y">
+                {sessions.map((s) => (
+                  <li key={s.id}>
+                    <Link
+                      href={`/lecturer/sessions/${s.id}`}
+                      className="flex items-center gap-3 px-5 py-3.5 transition-colors hover:bg-muted/50"
+                    >
+                      <div className="grid size-10 shrink-0 place-items-center rounded-lg bg-accent text-accent-foreground">
+                        <CalendarIcon className="size-5" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="font-medium">{formatTime(s.started_at)}</div>
+                        <div className="text-xs text-muted-foreground">{s.rounds?.length ?? 0} lượt điểm danh</div>
+                      </div>
+                      <Badge variant={s.status === "closed" ? "secondary" : "success"}>
+                        {s.status === "closed" ? "Đã chốt" : "Đang mở"}
+                      </Badge>
+                      <ChevronRightIcon className="size-4 text-muted-foreground" />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="students">
+          <Card>
+            <CardHeader>
+              <div className="relative max-w-sm">
+                <SearchIcon className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Input placeholder="Tìm theo mã hoặc tên" className="pl-9" value={query} onChange={(e) => setQuery(e.target.value)} />
+              </div>
+            </CardHeader>
+            <CardContent className="px-2 sm:px-5">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Mã SV</TableHead>
+                    <TableHead>Họ tên</TableHead>
+                    <TableHead className="text-right">Có mặt</TableHead>
+                    <TableHead className="text-right">Trễ</TableHead>
+                    <TableHead className="text-right">Vắng</TableHead>
+                    <TableHead className="text-right">Khuôn mặt</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filtered.map((r) => {
+                    const c = perStudent.get(r.id);
+                    return (
+                      <TableRow key={r.id}>
+                        <TableCell className="font-mono text-xs">{r.student_code}</TableCell>
+                        <TableCell>{r.full_name}</TableCell>
+                        <TableCell className="text-right tabular-nums">{c?.present ?? 0}</TableCell>
+                        <TableCell className="text-right tabular-nums">{c?.late ?? 0}</TableCell>
+                        <TableCell className="text-right font-medium tabular-nums">{c?.absent ?? 0}</TableCell>
+                        <TableCell className="text-right">
+                          {r.has_face ? (
+                            <Badge variant="success">Đã đăng ký</Badge>
+                          ) : (
+                            <Badge variant="warning">Chưa đăng ký</Badge>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+              {filtered.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">Không tìm thấy sinh viên.</p>}
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
     </>
   );
 }
@@ -118,7 +308,7 @@ function WithParams() {
 
 export default function ClassPage() {
   return (
-    <Suspense fallback={<p className="p-6 text-sm text-slate-500">Đang tải…</p>}>
+    <Suspense fallback={null}>
       <WithParams />
     </Suspense>
   );

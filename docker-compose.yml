@@ -1,6 +1,8 @@
 # Local development and single-server production share this file.
 # Production: set DOMAIN in .env and Caddy fetches HTTPS certificates automatically.
 x-api-env: &api-env
+  # "production" refuses to start with a weak JWT_SECRET.
+  APP_ENV: ${APP_ENV:-development}
   DATABASE_URL: postgresql+psycopg://attendance:${POSTGRES_PASSWORD}@postgres:5432/attendance
   REDIS_URL: redis://redis:6379/0
   QUEUE_BACKEND: rq
@@ -19,6 +21,7 @@ x-api-env: &api-env
   MATCH_THRESHOLD_LOW: ${MATCH_THRESHOLD_LOW:-0.40}
   RETENTION_DAYS_AFTER_SEMESTER: ${RETENTION_DAYS_AFTER_SEMESTER:-30}
   CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+  DISPLAY_TIMEZONE: ${DISPLAY_TIMEZONE:-Asia/Ho_Chi_Minh}
 
 services:
   postgres:

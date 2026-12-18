@@ -80,6 +80,19 @@ def revoke_consent(db: DB, user: StudentUser) -> None:
     if c:
         c.revoked_at = datetime.now(UTC)
     db.execute(delete(FaceProfile).where(FaceProfile.student_id == st.id))
+    # Selfies still waiting for the worker are deleted too; the job then fails.
+    storage = get_storage()
+    for job in db.scalars(
+        select(EnrollmentJob).where(
+            EnrollmentJob.student_id == st.id, EnrollmentJob.status == "pending"
+        )
+    ):
+        for key in job.storage_keys:
+            storage.delete(key)
+        job.storage_keys = []
+        job.status = "failed"
+        job.message = "Đã rút đồng ý"
+        job.finished_at = datetime.now(UTC)
     audit(db, user.id, "revoke_consent", "student", st.id)
     db.commit()
 
@@ -165,7 +178,8 @@ def my_attendance(db: DB, user: StudentUser) -> list[MyAttendanceRow]:
 
 
 @router.post("/attendance/{session_id}/appeals", response_model=AppealOut, status_code=201)
-def appeal(session_id: int, body: AppealIn, db: DB, user: StudentUser) -> Appeal:
+def appeal(session_id: int, body: AppealIn, request: Request, db: DB, user: StudentUser) -> Appeal:
+    rate_limit(request, "appeal", limit=20, window_seconds=3600)
     st = _me(db, user)
     sess = db.get(ClassSession, session_id)
     if sess is None:
@@ -176,6 +190,15 @@ def appeal(session_id: int, body: AppealIn, db: DB, user: StudentUser) -> Appeal
     ref = sess.closed_at or sess.started_at
     if (datetime.now(UTC) - ref).total_seconds() > APPEAL_WINDOW_HOURS * 3600:
         raise conflict(f"Đã quá {APPEAL_WINDOW_HOURS} giờ để khiếu nại")
+    pending = db.scalar(
+        select(Appeal.id).where(
+            Appeal.session_id == session_id,
+            Appeal.student_id == st.id,
+            Appeal.status == "pending",
+        )
+    )
+    if pending is not None:
+        raise conflict("Bạn đã có một khiếu nại đang chờ xử lý cho buổi này")
     a = Appeal(session_id=session_id, student_id=st.id, reason=body.reason)
     db.add(a)
     audit(db, user.id, "appeal", "session", session_id)

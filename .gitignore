@@ -36,3 +36,9 @@ eval/manifest.json
 next-env.d.ts
 *.egg-info/
 backups/
+
+# Archives (build/upload bundles) never go into Git
+*.tgz
+*.tar.gz
+*.zip
+_to_delete/

@@ -1,5 +1,6 @@
 "use client";
 
+import { Loader2Icon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { api, hasToken } from "@/lib/api";
@@ -12,9 +13,16 @@ export default function Home() {
       router.replace("/login");
       return;
     }
-    api<Me>("/auth/me").then((me) => {
-      router.replace(me.role === "student" ? "/student" : "/lecturer");
-    });
+    api<Me>("/auth/me")
+      .then((me) => {
+        if (me.must_change_password) router.replace("/account/password");
+        else router.replace(me.role === "student" ? "/student" : "/lecturer");
+      })
+      .catch(() => router.replace("/login"));
   }, [router]);
-  return <p className="p-6 text-sm text-slate-500">Đang chuyển hướng…</p>;
+  return (
+    <div className="grid min-h-dvh place-items-center text-sm text-muted-foreground">
+      <Loader2Icon className="size-5 animate-spin" />
+    </div>
+  );
 }

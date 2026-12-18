@@ -1,6 +1,11 @@
 from functools import lru_cache
+from typing import Self
+from zoneinfo import ZoneInfo
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_WEAK_SECRET_PREFIXES = ("change-me", "secret", "test")
 
 
 class Settings(BaseSettings):
@@ -33,6 +38,8 @@ class Settings(BaseSettings):
     enrollment_min_photos: int = 3
     enrollment_max_photos: int = 5
     max_confirmed_profiles: int = 10
+    # Selfies of an enrollment job that never finished are deleted after this many hours.
+    enrollment_job_max_hours: int = 6
 
     max_upload_mb: int = 10
     retention_days_after_semester: int = 30
@@ -41,6 +48,33 @@ class Settings(BaseSettings):
     # Imported students get the login email "<student_code>@<domain>"; they can also log in with
     # the bare student code.
     student_email_domain: str = "students.local"
+    # Times are stored in UTC and shown (reports, UI) in this zone.
+    display_timezone: str = "Asia/Ho_Chi_Minh"
+
+    # Rate limits: "<count>/<seconds>"
+    rate_login_per_ip: str = "30/60"
+    rate_login_per_account: str = "10/300"
+    rate_upload_per_user: str = "120/600"
+
+    @model_validator(mode="after")
+    def _check_production(self) -> Self:
+        if self.app_env == "production":
+            secret = self.jwt_secret
+            if len(secret) < 32 or secret.lower().startswith(_WEAK_SECRET_PREFIXES):
+                raise ValueError(
+                    "JWT_SECRET is too weak for production: use a random string of 32+ chars"
+                )
+        ZoneInfo(self.display_timezone)  # fail fast on a typo
+        return self
+
+    @property
+    def tz(self) -> ZoneInfo:
+        return ZoneInfo(self.display_timezone)
+
+
+def parse_rate(spec: str) -> tuple[int, int]:
+    count, seconds = spec.split("/", 1)
+    return int(count), int(seconds)
 
 
 @lru_cache

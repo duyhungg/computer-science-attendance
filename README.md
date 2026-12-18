@@ -9,8 +9,8 @@ Quy tắc dự án: [CLAUDE.md](CLAUDE.md). Quyết định kiến trúc: [docs/
 | Thư mục | Nội dung |
 | --- | --- |
 | `services/api` | FastAPI: auth, lớp, buổi, lượt, nhận diện (worker RQ), báo cáo Excel |
-| `services/ai` | Thư viện `face_ai`: `FaceEngine` (InsightFace hoặc Fake), matching Hungarian + 2 ngưỡng |
-| `apps/web` | Next.js: trang giảng viên và sinh viên |
+| `services/ai` | Thư viện `face_ai`: `FaceEngine` (InsightFace hoặc Fake), matching Hungarian theo từng ảnh + 2 ngưỡng (ADR 0003) |
+| `apps/web` | Next.js + shadcn/ui (Radix), biểu đồ recharts, hiệu ứng GSAP: trang giảng viên và sinh viên |
 | `infra` | Caddy (HTTPS, reverse proxy) |
 | `eval` | Script đánh giá model trên ảnh lớp thật có nhãn |
 
@@ -59,12 +59,14 @@ cd services/ai && pytest       # 8 test matching
 ## Deploy lên web (1 VPS)
 
 1. VPS 4 vCPU / 8 GB RAM, cài Docker. Trỏ tên miền về IP của VPS.
-2. `git clone`, tạo `.env` với `DOMAIN=diemdanh.ten-mien.vn`, `CORS_ORIGINS=https://diemdanh.ten-mien.vn` và secret mạnh.
+2. `git clone`, tạo `.env` với `APP_ENV=production`, `DOMAIN=diemdanh.ten-mien.vn`, `CORS_ORIGINS=https://diemdanh.ten-mien.vn` và secret mạnh (`APP_ENV=production` từ chối khởi động nếu `JWT_SECRET` yếu).
 3. `docker compose up -d --build`. Caddy tự xin chứng chỉ HTTPS.
-4. Đặt cron hằng ngày: `docker compose exec -T api python -m app.worker.cleanup` (xóa ảnh và mặt lạ hết hạn).
+4. Đặt cron hằng ngày: `docker compose run --rm -T --no-deps api python -m app.worker.cleanup` (xóa ảnh, mặt lạ hết hạn và selfie của job đăng ký bị treo).
 5. Backup Postgres hằng ngày (`pg_dump`) ra nơi khác.
 
 ## Lưu ý
 
 - Trọng số InsightFace `buffalo_l` chỉ dùng cho mục đích phi thương mại.
+- Tài khoản sinh viên tạo từ file Excel có mật khẩu tạm; sinh viên phải đổi mật khẩu ở lần đăng nhập đầu (đổi mật khẩu sẽ thu hồi mọi refresh token cũ).
+- Rate limit đăng nhập tính theo IP thật của client (uvicorn tin `X-Forwarded-For` từ Caddy) **và** theo tài khoản; chỉnh bằng `RATE_*` trong `.env`.
 - Ngưỡng `MATCH_THRESHOLD_HIGH/LOW` phải chỉnh lại bằng `eval/run.py` trên ảnh lớp thật trước khi dùng chính thức.

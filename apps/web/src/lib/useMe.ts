@@ -16,6 +16,7 @@ export function useMe(): { me: Me | null; loading: boolean } {
     }
     api<Me>("/auth/me")
       .then(setMe)
+      .catch(() => setMe(null))
       .finally(() => setLoading(false));
   }, [router]);
   return { me, loading };

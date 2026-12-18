@@ -29,6 +29,12 @@ class UserOut(ORM):
 class MeOut(UserOut):
     student_id: int | None = None
     student_code: str | None = None
+    must_change_password: bool = False
+
+
+class ChangePasswordIn(BaseModel):
+    current_password: str
+    new_password: str = Field(min_length=8, max_length=128)
 
 
 # ---- admin
@@ -240,3 +246,32 @@ class RosterImportResult(BaseModel):
     accounts: list[ImportedAccountOut]
 
     model_config = ConfigDict(populate_by_name=True)
+
+
+# ---- statistics (dashboard charts)
+class StatusCounts(BaseModel):
+    present: int = 0
+    late: int = 0
+    absent: int = 0
+    excused: int = 0
+    left_early: int = 0
+
+
+class SessionStat(BaseModel):
+    session_id: int
+    started_at: datetime
+    counts: StatusCounts
+
+
+class StudentStat(BaseModel):
+    student_id: int
+    student_code: str
+    full_name: str
+    counts: StatusCounts
+
+
+class ClassStats(BaseModel):
+    class_id: int
+    closed_sessions: int
+    sessions: list[SessionStat]
+    students: list[StudentStat]

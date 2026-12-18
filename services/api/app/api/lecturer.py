@@ -1,27 +1,22 @@
-import io
-from datetime import UTC, date, datetime
+from datetime import date
 from typing import Annotated
+from urllib.parse import quote
 
 from fastapi import APIRouter, File, Form, Response, UploadFile
-from fastapi.responses import StreamingResponse
-from sqlalchemy import func, select
+from sqlalchemy import select
 
+from app.core import ratelimit
 from app.core.config import get_settings
 from app.core.deps import DB, LecturerUser
-from app.core.errors import bad_request, conflict, not_found
+from app.core.errors import bad_request, not_found
 from app.models import (
     Appeal,
-    AttendanceRecord,
     AttendanceRound,
     Class,
     ClassSession,
-    Detection,
     MatchSuggestion,
     Role,
-    RoundMark,
-    RoundStatus,
     SessionPhoto,
-    SessionStatus,
     Student,
     SuggestionStatus,
 )
@@ -31,6 +26,7 @@ from app.schemas import (
     AttendancePatchIn,
     AttendanceRow,
     ClassOut,
+    ClassStats,
     DetectionOut,
     ImportedAccountOut,
     PhotoOut,
@@ -43,10 +39,13 @@ from app.schemas import (
     RoundResult,
     SessionCreate,
     SessionOut,
+    SessionStat,
+    StatusCounts,
+    StudentStat,
     SuggestionDecisionIn,
     SuggestionOut,
 )
-from app.services import attendance_service, recognition
+from app.services import attendance_service, recognition, report_service, session_service
 from app.services.access import class_for, round_for, session_for
 from app.services.audit import audit
 from app.services.roster_import import (
@@ -55,7 +54,7 @@ from app.services.roster_import import (
     import_roster,
     parse_roster,
 )
-from app.services.uploads import read_image
+from app.services.uploads import read_image, sniff_type
 from app.storage import get_storage
 
 router = APIRouter(tags=["lecturer"])
@@ -182,80 +181,38 @@ def list_sessions(class_id: int, db: DB, user: LecturerUser) -> list[ClassSessio
 @router.post("/classes/{class_id}/sessions", response_model=SessionOut, status_code=201)
 def open_session(class_id: int, body: SessionCreate, db: DB, user: LecturerUser) -> ClassSession:
     cls = class_for(db, user, class_id)
-    sess = ClassSession(
-        class_id=class_id,
-        late_after_minutes=body.late_after_minutes
-        if body.late_after_minutes is not None
-        else cls.late_after_minutes,
-        started_at=datetime.now(UTC),
-        status=SessionStatus.OPEN,
-    )
-    db.add(sess)
-    db.flush()
-    audit(db, user.id, "open", "session", sess.id)
-    db.commit()
-    db.refresh(sess)
-    return sess
+    return session_service.open_session(db, user, cls, body.late_after_minutes)
 
 
 @router.get("/classes/{class_id}/report.xlsx")
-def class_report(class_id: int, db: DB, user: LecturerUser) -> StreamingResponse:
-    from openpyxl import Workbook
-
+def class_report(class_id: int, db: DB, user: LecturerUser) -> Response:
     cls = class_for(db, user, class_id)
-    sessions = list(
-        db.scalars(
-            select(ClassSession)
-            .where(ClassSession.class_id == class_id)
-            .order_by(ClassSession.started_at)
-        )
-    )
-    students = attendance_service.roster(db, class_id)
-    records = {
-        (r.session_id, r.student_id): r
-        for r in db.scalars(
-            select(AttendanceRecord).where(
-                AttendanceRecord.session_id.in_([s.id for s in sessions] or [-1])
-            )
-        )
-    }
-    labels = {
-        "present": "Có mặt",
-        "late": "Trễ",
-        "absent": "Vắng",
-        "excused": "Có phép",
-        "left_early": "Về sớm",
-    }
-    wb = Workbook()
-    ws = wb.active
-    assert ws is not None
-    ws.title = "Chuyen can"
-    ws.append(
-        ["Mã SV", "Họ tên"]
-        + [s.started_at.astimezone().strftime("%d/%m %H:%M") for s in sessions]
-        + ["Có mặt", "Trễ", "Vắng"]
-    )
-    for st in students:
-        statuses = [
-            records[(s.id, st.id)].status if (s.id, st.id) in records else "" for s in sessions
-        ]
-        ws.append(
-            [st.student_code, st.full_name]
-            + [labels.get(x, "") for x in statuses]
-            + [
-                statuses.count("present"),
-                statuses.count("late"),
-                statuses.count("absent"),
-            ]
-        )
-    buf = io.BytesIO()
-    wb.save(buf)
-    buf.seek(0)
     filename = f"chuyen-can-{cls.course_code}-{cls.semester}.xlsx"
-    return StreamingResponse(
-        buf,
+    return Response(
+        report_service.class_report_xlsx(db, cls),
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        headers={
+            "Content-Disposition": 'attachment; filename="chuyen-can.xlsx"; '
+            f"filename*=UTF-8''{quote(filename)}"
+        },
+    )
+
+
+@router.get("/classes/{class_id}/stats", response_model=ClassStats)
+def class_stats(class_id: int, db: DB, user: LecturerUser) -> ClassStats:
+    cls = class_for(db, user, class_id)
+    sessions, students = report_service.class_stats(db, cls)
+    return ClassStats(
+        class_id=cls.id,
+        closed_sessions=len(sessions),
+        sessions=[
+            SessionStat(session_id=s.id, started_at=s.started_at, counts=StatusCounts(**c))
+            for s, c in sessions
+        ],
+        students=[
+            StudentStat(student_id=i, student_code=code, full_name=name, counts=StatusCounts(**c))
+            for i, code, name, c in students
+        ],
     )
 
 
@@ -271,59 +228,28 @@ def get_session(session_id: int, db: DB, user: LecturerUser) -> ClassSession:
 @router.post("/sessions/{session_id}/rounds", response_model=RoundOut, status_code=201)
 def open_round(session_id: int, db: DB, user: LecturerUser) -> AttendanceRound:
     sess, _ = session_for(db, user, session_id)
-    if sess.status == SessionStatus.CLOSED:
-        raise conflict("Buổi học đã chốt, không mở thêm lượt")
-    next_no = (
-        db.scalar(
-            select(func.max(AttendanceRound.round_no)).where(
-                AttendanceRound.session_id == session_id
-            )
-        )
-        or 0
-    ) + 1
-    rnd = AttendanceRound(
-        session_id=session_id,
-        round_no=next_no,
-        taken_at=datetime.now(UTC),
-        status=RoundStatus.PROCESSING,
-    )
-    db.add(rnd)
-    db.flush()
-    audit(db, user.id, "open", "round", rnd.id, after={"round_no": next_no})
-    db.commit()
-    return rnd
+    return session_service.open_round(db, user, sess)
 
 
 @router.get("/sessions/{session_id}/attendance", response_model=list[AttendanceRow])
 def session_attendance(session_id: int, db: DB, user: LecturerUser) -> list[AttendanceRow]:
     sess, _ = session_for(db, user, session_id)
-    attendance_service.recompute(db, session_id)
-    db.commit()
     round_no = {r.id: r.round_no for r in sess.rounds}
-    records = {
-        r.student_id: r
-        for r in db.scalars(
-            select(AttendanceRecord).where(AttendanceRecord.session_id == session_id)
+    return [
+        AttendanceRow(
+            student_id=row.student.id,
+            student_code=row.student.student_code,
+            full_name=row.student.full_name,
+            status=row.status,
+            check_in_at=row.check_in_at,
+            first_seen_round_no=round_no.get(row.first_seen_round_id)
+            if row.first_seen_round_id
+            else None,
+            overridden=row.overridden,
+            note=row.note,
         )
-    }
-    rows = []
-    for st in attendance_service.roster(db, sess.class_id):
-        rec = records[st.id]
-        rows.append(
-            AttendanceRow(
-                student_id=st.id,
-                student_code=st.student_code,
-                full_name=st.full_name,
-                status=rec.status,
-                check_in_at=rec.check_in_at,
-                first_seen_round_no=round_no.get(rec.first_seen_round_id)
-                if rec.first_seen_round_id
-                else None,
-                overridden=rec.override_status is not None,
-                note=rec.note,
-            )
-        )
-    return rows
+        for row in attendance_service.attendance_rows(db, sess)
+    ]
 
 
 @router.patch("/sessions/{session_id}/attendance", response_model=list[AttendanceRow])
@@ -331,48 +257,19 @@ def patch_attendance(
     session_id: int, body: AttendancePatchIn, db: DB, user: LecturerUser
 ) -> list[AttendanceRow]:
     sess, _ = session_for(db, user, session_id)
-    if sess.status == SessionStatus.CLOSED and user.role != Role.ADMIN:
-        raise conflict("Buổi học đã chốt; chỉ sửa được qua khiếu nại")
-    attendance_service.recompute(db, session_id)
-    db.flush()
-    roster_ids = {s.id for s in attendance_service.roster(db, sess.class_id)}
-    for item in body.items:
-        if item.student_id not in roster_ids:
-            raise bad_request(f"Sinh viên {item.student_id} không thuộc lớp")
-        rec = db.get(AttendanceRecord, (session_id, item.student_id))
-        assert rec is not None
-        before = {"status": rec.status, "override": rec.override_status, "note": rec.note}
-        rec.override_status = item.status
-        rec.overridden_by = user.id if item.status else None
-        if item.note is not None:
-            rec.note = item.note
-        audit(
-            db,
-            user.id,
-            "override",
-            "attendance",
-            f"{session_id}:{item.student_id}",
-            before=before,
-            after={"override": item.status, "note": rec.note},
-        )
-    db.commit()
+    session_service.override_attendance(
+        db,
+        user,
+        sess,
+        [session_service.OverrideItem(i.student_id, i.status, i.note) for i in body.items],
+    )
     return session_attendance(session_id, db, user)
 
 
 @router.post("/sessions/{session_id}/close", response_model=SessionOut)
 def close_session(session_id: int, db: DB, user: LecturerUser) -> ClassSession:
     sess, _ = session_for(db, user, session_id)
-    if sess.status == SessionStatus.CLOSED:
-        return sess
-    unconfirmed = [r.round_no for r in sess.rounds if r.status != RoundStatus.CONFIRMED]
-    if unconfirmed:
-        raise conflict(f"Còn lượt chưa xác nhận: {unconfirmed}")
-    attendance_service.recompute(db, session_id)
-    sess.status = SessionStatus.CLOSED
-    sess.closed_at = datetime.now(UTC)
-    audit(db, user.id, "close", "session", session_id)
-    db.commit()
-    return sess
+    return session_service.close_session(db, user, sess)
 
 
 @router.get("/sessions/{session_id}/suggestions", response_model=list[SuggestionOut])
@@ -398,31 +295,7 @@ def decide_suggestion(
     if sug is None:
         raise not_found()
     rnd, sess, _ = round_for(db, user, sug.round_id)
-    if sug.status != SuggestionStatus.PENDING:
-        raise conflict("Đề xuất đã được xử lý")
-    sug.status = SuggestionStatus.ACCEPTED if body.accept else SuggestionStatus.REJECTED
-    sug.decided_by = user.id
-    if body.accept:
-        mark = db.get(RoundMark, (rnd.id, sug.student_id))
-        if mark is None:
-            mark = RoundMark(
-                round_id=rnd.id, student_id=sug.student_id, seen=True, method="rematch"
-            )
-            db.add(mark)
-        mark.seen = True
-        mark.method = "rematch"
-        mark.detection_id = sug.detection_id
-        mark.confirmed_by = user.id
-        det = db.get(Detection, sug.detection_id)
-        if det is not None:
-            det.matched_student_id = sug.student_id
-            det.decision = "matched"
-            det.embedding = None
-        db.flush()
-        attendance_service.recompute(db, sess.id)
-    audit(db, user.id, "suggestion", "match_suggestion", sug.id, after={"accept": body.accept})
-    db.commit()
-    return sug
+    return session_service.decide_suggestion(db, user, sug, rnd, sess, body.accept)
 
 
 @router.get("/sessions/{session_id}/appeals", response_model=list[AppealOut])
@@ -438,18 +311,10 @@ def list_appeals(session_id: int, db: DB, user: LecturerUser) -> list[Appeal]:
 async def upload_photo(
     round_id: int, db: DB, user: LecturerUser, file: Annotated[UploadFile, File()]
 ) -> PhotoOut:
+    ratelimit.check("upload", str(user.id), get_settings().rate_upload_per_user)
     rnd, sess, cls = round_for(db, user, round_id)
-    if rnd.status == RoundStatus.CONFIRMED or sess.status == SessionStatus.CLOSED:
-        raise conflict("Lượt này đã xác nhận")
     data, ctype = await read_image(file)
-    photo = SessionPhoto(round_id=round_id, expires_at=recognition.expiry_for(cls))
-    db.add(photo)
-    db.flush()
-    key = f"sessions/{sess.id}/rounds/{round_id}/{photo.id}"
-    get_storage().put(key, data, ctype)
-    photo.storage_key = key
-    rnd.status = RoundStatus.PROCESSING
-    db.commit()
+    photo = session_service.add_photo(db, rnd, sess, cls, data, ctype)
     enqueue(recognition.process_round, round_id)
     db.refresh(photo)
     return PhotoOut.model_validate(photo)
@@ -465,74 +330,30 @@ def photo_image(photo_id: int, db: DB, user: LecturerUser) -> Response:
     url = storage.url(photo.storage_key)
     if url:
         return Response(status_code=307, headers={"Location": url})
+    data = storage.get(photo.storage_key)
     return Response(
-        storage.get(photo.storage_key),
-        media_type="image/jpeg",
-        headers={"Cache-Control": "private, max-age=300"},
+        data,
+        media_type=sniff_type(data) or "application/octet-stream",
+        headers={"Cache-Control": "private, max-age=300", "X-Content-Type-Options": "nosniff"},
     )
 
 
 @router.get("/rounds/{round_id}/result", response_model=RoundResult)
 def round_result(round_id: int, db: DB, user: LecturerUser) -> RoundResult:
     rnd, sess, cls = round_for(db, user, round_id)
-    photos = list(db.scalars(select(SessionPhoto).where(SessionPhoto.round_id == round_id)))
-    detections = list(
-        db.scalars(
-            select(Detection)
-            .where(Detection.photo_id.in_([p.id for p in photos] or [-1]))
-            .order_by(Detection.photo_id, Detection.id)
-        )
-    )
-    proposed = sorted(
-        {
-            d.matched_student_id
-            for d in detections
-            if d.decision == "matched" and d.matched_student_id
-        }
-    )
-    review = sorted(
-        {
-            d.matched_student_id
-            for d in detections
-            if d.decision == "review" and d.matched_student_id
-        }
-        - set(proposed)
-    )
-    earlier_rounds = [
-        r.id for r in sess.rounds if r.round_no < rnd.round_no and r.status == RoundStatus.CONFIRMED
-    ]
-    previously_seen = sorted(
-        set(
-            db.scalars(
-                select(RoundMark.student_id).where(
-                    RoundMark.round_id.in_(earlier_rounds or [-1]), RoundMark.seen.is_(True)
-                )
-            )
-        )
-    )
-    if rnd.status == RoundStatus.CONFIRMED:
-        proposed = sorted(
-            db.scalars(
-                select(RoundMark.student_id).where(
-                    RoundMark.round_id == round_id, RoundMark.seen.is_(True)
-                )
-            )
-        )
-        review = []
-    s = get_settings()
+    view = session_service.round_view(db, rnd, sess)
     photo_out = []
-    for p in photos:
+    for p in view.photos:
         po = PhotoOut.model_validate(p)
         po.url = f"/api/v1/photos/{p.id}/image" if p.storage_key else None
         photo_out.append(po)
-    _ = s
     return RoundResult(
         round=RoundOut.model_validate(rnd),
         photos=photo_out,
-        detections=[DetectionOut.model_validate(d) for d in detections],
-        proposed_present_ids=proposed,
-        needs_review_ids=review,
-        previously_seen_ids=previously_seen,
+        detections=[DetectionOut.model_validate(d) for d in view.detections],
+        proposed_present_ids=view.proposed,
+        needs_review_ids=view.review,
+        previously_seen_ids=view.previously_seen,
         roster=_roster_entries(db, cls.id),
     )
 
@@ -542,73 +363,4 @@ def confirm_round(
     round_id: int, body: RoundConfirmIn, db: DB, user: LecturerUser
 ) -> AttendanceRound:
     rnd, sess, cls = round_for(db, user, round_id)
-    if sess.status == SessionStatus.CLOSED:
-        raise conflict("Buổi học đã chốt")
-    if rnd.status == RoundStatus.PROCESSING:
-        raise conflict("Ảnh của lượt này đang được xử lý")
-    roster_ids = {s.id for s in attendance_service.roster(db, cls.id)}
-    present = set(body.present_student_ids)
-    if not present <= roster_ids:
-        raise bad_request("Có sinh viên không thuộc lớp")
-
-    detections = list(
-        db.scalars(
-            select(Detection)
-            .join(SessionPhoto, SessionPhoto.id == Detection.photo_id)
-            .where(SessionPhoto.round_id == round_id)
-        )
-    )
-    by_student = {
-        d.matched_student_id: d
-        for d in detections
-        if d.matched_student_id and d.decision in ("matched", "review")
-    }
-    s = get_settings()
-    for sid in roster_ids:
-        det = by_student.get(sid)
-        seen = sid in present
-        method = "ai" if det is not None and det.decision == "matched" and seen else "manual"
-        mark = db.get(RoundMark, (round_id, sid))
-        if mark is None:
-            mark = RoundMark(round_id=round_id, student_id=sid, seen=seen, method=method)
-            db.add(mark)
-        mark.seen, mark.method = seen, method
-        mark.detection_id = det.id if det is not None and seen else None
-        mark.confirmed_by = user.id
-        # A face the lecturer confirmed in "review" improves the student's profile.
-        if det is not None and seen and det.decision == "review" and det.embedding is not None:
-            _add_confirmed_profile(db, sid, det, s.max_confirmed_profiles)
-    for d in detections:
-        if d.matched_student_id in present:
-            d.decision = "matched"
-            d.embedding = None  # identified: no need to keep the embedding
-        elif d.decision in ("matched", "review"):
-            d.decision = "unknown"  # lecturer rejected the match; keep for late re-match
-            d.matched_student_id = None
-    rnd.status = RoundStatus.CONFIRMED
-    db.flush()
-    attendance_service.recompute(db, sess.id)
-    audit(db, user.id, "confirm", "round", round_id, after={"present": sorted(present)})
-    db.commit()
-    return rnd
-
-
-def _add_confirmed_profile(db: DB, student_id: int, det: Detection, limit: int) -> None:
-    from app.models import FaceProfile
-
-    count = db.scalar(
-        select(func.count()).where(
-            FaceProfile.student_id == student_id, FaceProfile.source == "confirmed"
-        )
-    )
-    if (count or 0) >= limit:
-        return
-    db.add(
-        FaceProfile(
-            student_id=student_id,
-            embedding=list(det.embedding or []),
-            source="confirmed",
-            quality=det.quality,
-            model_version=det.model_version,
-        )
-    )
+    return session_service.confirm_round(db, user, rnd, sess, cls, set(body.present_student_ids))

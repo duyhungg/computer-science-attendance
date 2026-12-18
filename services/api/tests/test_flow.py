@@ -290,7 +290,7 @@ def test_retention_cleanup(client, admin_headers) -> None:
     rnd = client.post(f"{API}/sessions/{sess['id']}/rounds", headers=gv).json()
     upload(client, gv, rnd["id"], [STRANGER])
     removed = cleanup_expired()
-    assert removed == {"photos": 1, "embeddings": 1}
+    assert removed == {"photos": 1, "embeddings": 1, "enrollment_jobs": 0}
     db = get_sessionmaker()()
     assert db.scalars(select(SessionPhoto)).one().storage_key is None
     assert db.scalars(select(Detection)).one().embedding is None

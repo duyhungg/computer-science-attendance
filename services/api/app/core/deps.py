@@ -33,6 +33,13 @@ def require_role(*roles: Role) -> Callable[[User], User]:
     def checker(user: CurrentUser) -> User:
         if user.role not in roles:
             raise HTTPException(status.HTTP_403_FORBIDDEN, "Không có quyền truy cập")
+        # Generated passwords were handed out on paper: only /auth/* works until changed.
+        if user.must_change_password:
+            raise HTTPException(
+                status.HTTP_403_FORBIDDEN,
+                "Cần đổi mật khẩu trước khi tiếp tục",
+                headers={"X-Password-Change-Required": "1"},
+            )
         return user
 
     return checker

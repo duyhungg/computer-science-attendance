@@ -51,6 +51,11 @@ function errorMessage(body: unknown, status: number): string {
   return `Lỗi ${status}`;
 }
 
+/** Full page load on purpose: api() runs outside React, and the session state must reset. */
+function hardNavigate(path: string): void {
+  window.location.assign(path);
+}
+
 export async function api<T>(path: string, init: RequestInit = {}, retry = true): Promise<T> {
   const headers = new Headers(init.headers);
   const token = localStorage.getItem(ACCESS);
@@ -62,7 +67,11 @@ export async function api<T>(path: string, init: RequestInit = {}, retry = true)
   if (r.status === 401 && retry && (await refresh())) return api<T>(path, init, false);
   if (r.status === 401) {
     clearTokens();
-    if (!window.location.pathname.startsWith("/login")) window.location.assign("/login");
+    if (!window.location.pathname.startsWith("/login")) hardNavigate("/login");
+  }
+  // Accounts with a generated password must choose their own first (enforced by the API).
+  if (r.status === 403 && r.headers.get("X-Password-Change-Required") === "1") {
+    if (!window.location.pathname.startsWith("/account/password")) hardNavigate("/account/password");
   }
   if (!r.ok) {
     let body: unknown = null;
@@ -102,4 +111,18 @@ export async function downloadFile(path: string, filename: string): Promise<void
   a.download = filename;
   a.click();
   URL.revokeObjectURL(url);
+}
+
+export async function changePassword(current_password: string, new_password: string): Promise<void> {
+  const tokens = await api<TokenPair>("/auth/change-password", {
+    method: "POST",
+    body: JSON.stringify({ current_password, new_password }),
+  });
+  saveTokens(tokens);
+}
+
+/** Spreadsheet apps run cells that start with = + - @ as formulas: keep them as text. */
+export function csvCell(v: string): string {
+  const safe = /^[=+\-@\t\r]/.test(v) ? `'${v}` : v;
+  return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }

@@ -87,6 +87,53 @@
     }
    }
   },
+  "/api/v1/auth/change-password": {
+   "post": {
+    "tags": [
+     "auth"
+    ],
+    "summary": "Change Password",
+    "description": "Change the password; every refresh token issued before stops working.",
+    "operationId": "change_password_api_v1_auth_change_password_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ChangePasswordIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TokenPair"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ]
+   }
+  },
   "/api/v1/auth/me": {
    "get": {
     "tags": [
@@ -619,6 +666,53 @@
       "content": {
        "application/json": {
         "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/classes/{class_id}/stats": {
+   "get": {
+    "tags": [
+     "lecturer"
+    ],
+    "summary": "Class Stats",
+    "operationId": "class_stats_api_v1_classes__class_id__stats_get",
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "class_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Class Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ClassStats"
+        }
        }
       }
      },
@@ -1833,6 +1927,26 @@
     ],
     "title": "Body_upload_photo_api_v1_rounds__round_id__photos_post"
    },
+   "ChangePasswordIn": {
+    "properties": {
+     "current_password": {
+      "type": "string",
+      "title": "Current Password"
+     },
+     "new_password": {
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 8,
+      "title": "New Password"
+     }
+    },
+    "type": "object",
+    "required": [
+     "current_password",
+     "new_password"
+    ],
+    "title": "ChangePasswordIn"
+   },
    "ClassCreate": {
     "properties": {
      "course_code": {
@@ -1927,6 +2041,40 @@
      "detect_left_early"
     ],
     "title": "ClassOut"
+   },
+   "ClassStats": {
+    "properties": {
+     "class_id": {
+      "type": "integer",
+      "title": "Class Id"
+     },
+     "closed_sessions": {
+      "type": "integer",
+      "title": "Closed Sessions"
+     },
+     "sessions": {
+      "items": {
+       "$ref": "#/components/schemas/SessionStat"
+      },
+      "type": "array",
+      "title": "Sessions"
+     },
+     "students": {
+      "items": {
+       "$ref": "#/components/schemas/StudentStat"
+      },
+      "type": "array",
+      "title": "Students"
+     }
+    },
+    "type": "object",
+    "required": [
+     "class_id",
+     "closed_sessions",
+     "sessions",
+     "students"
+    ],
+    "title": "ClassStats"
    },
    "ConsentOut": {
     "properties": {
@@ -2194,6 +2342,11 @@
        }
       ],
       "title": "Student Code"
+     },
+     "must_change_password": {
+      "type": "boolean",
+      "title": "Must Change Password",
+      "default": false
      }
     },
     "type": "object",
@@ -2677,6 +2830,87 @@
      "closed_at"
     ],
     "title": "SessionOut"
+   },
+   "SessionStat": {
+    "properties": {
+     "session_id": {
+      "type": "integer",
+      "title": "Session Id"
+     },
+     "started_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Started At"
+     },
+     "counts": {
+      "$ref": "#/components/schemas/StatusCounts"
+     }
+    },
+    "type": "object",
+    "required": [
+     "session_id",
+     "started_at",
+     "counts"
+    ],
+    "title": "SessionStat"
+   },
+   "StatusCounts": {
+    "properties": {
+     "present": {
+      "type": "integer",
+      "title": "Present",
+      "default": 0
+     },
+     "late": {
+      "type": "integer",
+      "title": "Late",
+      "default": 0
+     },
+     "absent": {
+      "type": "integer",
+      "title": "Absent",
+      "default": 0
+     },
+     "excused": {
+      "type": "integer",
+      "title": "Excused",
+      "default": 0
+     },
+     "left_early": {
+      "type": "integer",
+      "title": "Left Early",
+      "default": 0
+     }
+    },
+    "type": "object",
+    "title": "StatusCounts"
+   },
+   "StudentStat": {
+    "properties": {
+     "student_id": {
+      "type": "integer",
+      "title": "Student Id"
+     },
+     "student_code": {
+      "type": "string",
+      "title": "Student Code"
+     },
+     "full_name": {
+      "type": "string",
+      "title": "Full Name"
+     },
+     "counts": {
+      "$ref": "#/components/schemas/StatusCounts"
+     }
+    },
+    "type": "object",
+    "required": [
+     "student_id",
+     "student_code",
+     "full_name",
+     "counts"
+    ],
+    "title": "StudentStat"
    },
    "SuggestionDecisionIn": {
     "properties": {

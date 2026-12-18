@@ -38,6 +38,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/change-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change Password
+         * @description Change the password; every refresh token issued before stops working.
+         */
+        post: operations["change_password_api_v1_auth_change_password_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/me": {
         parameters: {
             query?: never;
@@ -218,6 +238,23 @@ export interface paths {
         };
         /** Class Report */
         get: operations["class_report_api_v1_classes__class_id__report_xlsx_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/classes/{class_id}/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Class Stats */
+        get: operations["class_stats_api_v1_classes__class_id__stats_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -627,6 +664,13 @@ export interface components {
              */
             file: string;
         };
+        /** ChangePasswordIn */
+        ChangePasswordIn: {
+            /** Current Password */
+            current_password: string;
+            /** New Password */
+            new_password: string;
+        };
         /** ClassCreate */
         ClassCreate: {
             /** Course Code */
@@ -674,6 +718,17 @@ export interface components {
             late_after_minutes: number;
             /** Detect Left Early */
             detect_left_early: boolean;
+        };
+        /** ClassStats */
+        ClassStats: {
+            /** Class Id */
+            class_id: number;
+            /** Closed Sessions */
+            closed_sessions: number;
+            /** Sessions */
+            sessions: components["schemas"]["SessionStat"][];
+            /** Students */
+            students: components["schemas"]["StudentStat"][];
         };
         /** ConsentOut */
         ConsentOut: {
@@ -763,6 +818,11 @@ export interface components {
             student_id?: number | null;
             /** Student Code */
             student_code?: string | null;
+            /**
+             * Must Change Password
+             * @default false
+             */
+            must_change_password: boolean;
         };
         /** MyAttendanceRow */
         MyAttendanceRow: {
@@ -921,6 +981,55 @@ export interface components {
              */
             rounds: components["schemas"]["RoundOut"][];
         };
+        /** SessionStat */
+        SessionStat: {
+            /** Session Id */
+            session_id: number;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            counts: components["schemas"]["StatusCounts"];
+        };
+        /** StatusCounts */
+        StatusCounts: {
+            /**
+             * Present
+             * @default 0
+             */
+            present: number;
+            /**
+             * Late
+             * @default 0
+             */
+            late: number;
+            /**
+             * Absent
+             * @default 0
+             */
+            absent: number;
+            /**
+             * Excused
+             * @default 0
+             */
+            excused: number;
+            /**
+             * Left Early
+             * @default 0
+             */
+            left_early: number;
+        };
+        /** StudentStat */
+        StudentStat: {
+            /** Student Id */
+            student_id: number;
+            /** Student Code */
+            student_code: string;
+            /** Full Name */
+            full_name: string;
+            counts: components["schemas"]["StatusCounts"];
+        };
         /** SuggestionDecisionIn */
         SuggestionDecisionIn: {
             /** Accept */
@@ -1045,6 +1154,39 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["RefreshIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenPair"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_password_api_v1_auth_change_password_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangePasswordIn"];
             };
         };
         responses: {
@@ -1423,6 +1565,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    class_stats_api_v1_classes__class_id__stats_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                class_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassStats"];
                 };
             };
             /** @description Validation Error */

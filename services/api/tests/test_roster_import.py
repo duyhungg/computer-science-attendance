@@ -75,6 +75,33 @@ def test_import_creates_class_accounts_and_student_can_login(
     h = login(client, acc["login"], acc["password"])  # log in with the student code
     me = client.get("/api/v1/auth/me", headers=h).json()
     assert me["student_code"] == "2600001" and me["role"] == "student"
+    assert me["must_change_password"] is True
+
+    # A generated password only opens /auth/*: everything else waits for a new password.
+    blocked = client.get("/api/v1/students/me/attendance", headers=h)
+    assert blocked.status_code == 403
+    assert blocked.headers.get("X-Password-Change-Required") == "1"
+    old_refresh = client.post(
+        "/api/v1/auth/login", data={"username": acc["login"], "password": acc["password"]}
+    ).json()["refresh_token"]
+    wrong = client.post(
+        "/api/v1/auth/change-password",
+        json={"current_password": "nope-nope", "new_password": "my-new-pass-1"},
+        headers=h,
+    )
+    assert wrong.status_code == 400
+    changed = client.post(
+        "/api/v1/auth/change-password",
+        json={"current_password": acc["password"], "new_password": "my-new-pass-1"},
+        headers=h,
+    )
+    assert changed.status_code == 200, changed.text
+    h = {"Authorization": f"Bearer {changed.json()['access_token']}"}
+    assert client.get("/api/v1/students/me/attendance", headers=h).status_code == 200
+    assert client.get("/api/v1/auth/me", headers=h).json()["must_change_password"] is False
+    # Refresh tokens issued before the change are revoked.
+    stale = client.post("/api/v1/auth/refresh", json={"refresh_token": old_refresh})
+    assert stale.status_code == 401
 
     # Importing again into a new class reuses the accounts and does not reset passwords
     again = client.post("/api/v1/classes/import", files=files, data=form, headers=admin_headers)

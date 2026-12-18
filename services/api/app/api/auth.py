@@ -5,31 +5,42 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import select
 
+from app.core import ratelimit
+from app.core.config import get_settings
 from app.core.deps import DB, CurrentUser
-from app.core.ratelimit import rate_limit
-from app.core.security import create_token, decode_token, verify_password
+from app.core.errors import bad_request
+from app.core.security import create_token, decode_token, hash_password, verify_password
 from app.models import Student, User
-from app.schemas import MeOut, RefreshIn, TokenPair
+from app.schemas import ChangePasswordIn, MeOut, RefreshIn, TokenPair
+from app.services.audit import audit
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+
+
+def _tokens(user: User) -> TokenPair:
+    return TokenPair(
+        access_token=create_token(user.id, user.role, "access"),
+        refresh_token=create_token(user.id, user.role, "refresh", user.token_version),
+    )
 
 
 @router.post("/login", response_model=TokenPair)
 def login(
     request: Request, db: DB, form: Annotated[OAuth2PasswordRequestForm, Depends()]
 ) -> TokenPair:
-    rate_limit(request, "login", limit=10, window_seconds=60)
+    s = get_settings()
     username = form.username.strip()
+    # Per IP (behind Caddy this is the real client IP, see Dockerfile) and per account, so
+    # one class logging in together is not blocked and one account cannot be brute-forced.
+    ratelimit.check("login-ip", ratelimit.client_ip(request), s.rate_login_per_ip)
+    ratelimit.check("login-account", username.lower(), s.rate_login_per_account)
     if "@" in username:
         user = db.scalar(select(User).where(User.email == username.lower()))
     else:  # students may log in with their student code
         user = db.scalar(select(User).join(Student).where(Student.student_code == username))
     if user is None or not user.is_active or not verify_password(form.password, user.password_hash):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Sai tài khoản hoặc mật khẩu")
-    return TokenPair(
-        access_token=create_token(user.id, user.role, "access"),
-        refresh_token=create_token(user.id, user.role, "refresh"),
-    )
+    return _tokens(user)
 
 
 @router.post("/refresh", response_model=TokenPair)
@@ -39,12 +50,25 @@ def refresh(body: RefreshIn, db: DB) -> TokenPair:
     except jwt.PyJWTError as exc:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Phiên đăng nhập hết hạn") from exc
     user = db.get(User, int(payload["sub"]))
-    if user is None or not user.is_active:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Tài khoản không hợp lệ")
-    return TokenPair(
-        access_token=create_token(user.id, user.role, "access"),
-        refresh_token=create_token(user.id, user.role, "refresh"),
-    )
+    if user is None or not user.is_active or payload.get("ver", 0) != user.token_version:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Phiên đăng nhập hết hạn")
+    return _tokens(user)
+
+
+@router.post("/change-password", response_model=TokenPair)
+def change_password(body: ChangePasswordIn, db: DB, user: CurrentUser) -> TokenPair:
+    """Change the password; every refresh token issued before stops working."""
+    ratelimit.check("change-password", str(user.id), get_settings().rate_login_per_account)
+    if not verify_password(body.current_password, user.password_hash):
+        raise bad_request("Mật khẩu hiện tại không đúng")
+    if body.new_password == body.current_password:
+        raise bad_request("Mật khẩu mới phải khác mật khẩu cũ")
+    user.password_hash = hash_password(body.new_password)
+    user.must_change_password = False
+    user.token_version += 1
+    audit(db, user.id, "change_password", "user", user.id)
+    db.commit()
+    return _tokens(user)
 
 
 @router.get("/me", response_model=MeOut)
@@ -57,4 +81,5 @@ def me(user: CurrentUser, db: DB) -> MeOut:
         role=user.role,
         student_id=student.id if student else None,
         student_code=student.student_code if student else None,
+        must_change_password=user.must_change_password,
     )

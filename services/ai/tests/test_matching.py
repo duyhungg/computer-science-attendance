@@ -83,3 +83,38 @@ def test_fake_engine_stripes() -> None:
     assert len(faces) == 2
     again = FakeEngine().analyze(img)
     assert np.allclose(faces[0].embedding, again[0].embedding)
+
+
+def test_same_student_in_two_photos_counts_once_and_never_shifts_to_another() -> None:
+    a, b = vec(1), vec(2)
+    # b is absent. The second photo of `a` must not be pushed onto b.
+    faces = [a, noisy(a, 0.4, 3)]
+    res = match_faces(
+        faces, [1.0, 1.0], {10: np.stack([a]), 20: np.stack([b])}, TH, groups=["p1", "p2"]
+    )
+    assert res[0].decision is Decision.MATCHED and res[0].student_id == 10
+    assert res[1].decision is Decision.DUPLICATE and res[1].student_id == 10
+    assert all(r.student_id != 20 for r in res)
+
+
+def test_weak_second_sighting_in_another_photo_stays_unknown() -> None:
+    a = vec(1)
+    mid = l2_normalize(a + 1.6 * vec(7))  # between thresholds
+    assert TH.low <= float(mid @ a) < TH.high
+    res = match_faces([a, mid], [1.0, 1.0], {10: np.stack([a])}, TH, groups=[1, 2])
+    assert res[0].decision is Decision.MATCHED
+    assert res[1].decision is Decision.UNKNOWN and res[1].student_id is None
+
+
+def test_different_students_in_different_photos() -> None:
+    a, b = vec(1), vec(2)
+    res = match_faces([a, b], [1.0, 1.0], {10: np.stack([a]), 20: np.stack([b])}, TH, groups=[1, 2])
+    assert [(r.student_id, r.decision) for r in res] == [
+        (10, Decision.MATCHED),
+        (20, Decision.MATCHED),
+    ]
+
+
+def test_groups_length_must_match() -> None:
+    with pytest.raises(ValueError):
+        match_faces([vec(1)], [1.0], {}, TH, groups=[1, 2])

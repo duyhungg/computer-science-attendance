@@ -1,28 +1,166 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import {
+  CalendarCheckIcon,
+  CameraIcon,
+  CheckCircle2Icon,
+  ClockIcon,
+  HistoryIcon,
+  Loader2Icon,
+  MessageSquareWarningIcon,
+  PercentIcon,
+  ScanFaceIcon,
+  ShieldCheckIcon,
+  Trash2Icon,
+  XIcon,
+} from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
+import { EmptyState, ErrorAlert, PageHeader, StatTile, StatusBadge } from "@/components/app";
+import { StatusBar } from "@/components/charts";
 import { Shell } from "@/components/Shell";
-import { Badge, Button, Card, ErrorText } from "@/components/ui";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Progress } from "@/components/ui/progress";
+import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api";
-import { STATUS_COLOR, STATUS_LABEL, formatTime } from "@/lib/labels";
-import type { MyAttendanceRow } from "@/lib/types";
+import { attendanceRate, formatClock, formatTime } from "@/lib/labels";
+import type { Me, MyAttendanceRow } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 type Consent = { version: string; accepted_at: string } | null;
 type EnrollStatus = {
   enrolled: boolean;
+  profiles: number;
   last_job: { id: number; status: string; message: string | null } | null;
 };
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const MIN_PHOTOS = 3;
+const MAX_PHOTOS = 5;
+const POSES = ["Nhìn thẳng", "Hơi quay trái", "Hơi quay phải", "Hơi ngẩng lên", "Hơi cúi xuống"];
 
-function StudentHome() {
-  const [consent, setConsent] = useState<Consent>(null);
-  const [enrolled, setEnrolled] = useState(false);
-  const [files, setFiles] = useState<File[]>([]);
-  const [history, setHistory] = useState<MyAttendanceRow[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+function SelfiePicker({ files, setFiles }: { files: File[]; setFiles: (f: File[]) => void }) {
+  const previews = useMemo(() => files.map((f) => URL.createObjectURL(f)), [files]);
+  useEffect(() => () => previews.forEach((u) => URL.revokeObjectURL(u)), [previews]);
+  return (
+    <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+      {Array.from({ length: MAX_PHOTOS }, (_, i) => {
+        const url = previews[i];
+        return url ? (
+          <div key={i} className="group relative aspect-square overflow-hidden rounded-xl border">
+            {/* eslint-disable-next-line @next/next/no-img-element -- local preview */}
+            <img src={url} alt={`Ảnh ${i + 1}`} className="size-full object-cover" />
+            <button
+              type="button"
+              aria-label="Bỏ ảnh"
+              onClick={() => setFiles(files.filter((_, j) => j !== i))}
+              className="absolute top-1 right-1 grid size-6 place-items-center rounded-full bg-black/60 text-white"
+            >
+              <XIcon className="size-3.5" />
+            </button>
+          </div>
+        ) : (
+          <label
+            key={i}
+            className={cn(
+              "flex aspect-square cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed p-1 text-center text-[11px] text-muted-foreground transition-colors hover:border-primary/50 hover:bg-accent/40",
+              i === files.length && "border-primary/50 bg-accent/30 text-accent-foreground",
+              i > files.length && "pointer-events-none opacity-40",
+            )}
+          >
+            <CameraIcon className="size-5" />
+            {POSES[i]}
+            {i >= MIN_PHOTOS && <span className="opacity-70">(tuỳ chọn)</span>}
+            <input
+              type="file"
+              accept="image/*,.heic,.heif"
+              capture="user"
+              multiple
+              className="sr-only"
+              onChange={(e) => {
+                setFiles([...files, ...Array.from(e.target.files ?? [])].slice(0, MAX_PHOTOS));
+                e.target.value = "";
+              }}
+            />
+          </label>
+        );
+      })}
+    </div>
+  );
+}
+
+function AppealDialog({ row, onClose, onSent }: { row: MyAttendanceRow | null; onClose: () => void; onSent: () => void }) {
+  const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
+  return (
+    <Dialog open={!!row} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Khiếu nại điểm danh</DialogTitle>
+          <DialogDescription>
+            {row && `${row.class_name} · ${formatTime(row.started_at)}. Giảng viên sẽ xem và phản hồi trong vòng 48 giờ sau buổi học.`}
+          </DialogDescription>
+        </DialogHeader>
+        <Textarea
+          placeholder="Ví dụ: Em ngồi bàn cuối, bị che khuất trong ảnh lượt 1."
+          value={reason}
+          maxLength={1000}
+          onChange={(e) => setReason(e.target.value)}
+          rows={4}
+        />
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button variant="outline">Huỷ</Button>
+          </DialogClose>
+          <Button
+            disabled={busy || reason.trim().length < 5 || !row}
+            onClick={async () => {
+              if (!row) return;
+              setBusy(true);
+              try {
+                await api(`/students/me/attendance/${row.session_id}/appeals`, {
+                  method: "POST",
+                  body: JSON.stringify({ reason: reason.trim() }),
+                });
+                toast.success("Đã gửi khiếu nại");
+                setReason("");
+                onSent();
+              } catch (e) {
+                toast.error((e as Error).message);
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            {busy && <Loader2Icon className="animate-spin" />} Gửi khiếu nại
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function StudentHome({ me }: { me: Me }) {
+  const [consent, setConsent] = useState<Consent>(null);
+  const [status, setStatus] = useState<EnrollStatus | null>(null);
+  const [files, setFiles] = useState<File[]>([]);
+  const [history, setHistory] = useState<MyAttendanceRow[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<null | "consent" | "enroll" | "revoke">(null);
+  const [progress, setProgress] = useState(0);
+  const [appealFor, setAppealFor] = useState<MyAttendanceRow | null>(null);
 
   const load = useCallback(
     () =>
@@ -32,7 +170,7 @@ function StudentHome() {
         api<MyAttendanceRow[]>("/students/me/attendance"),
       ]).then(([c, e, h]) => {
         setConsent(c);
-        setEnrolled(e.enrolled);
+        setStatus(e);
         setHistory(h);
       }),
     [],
@@ -42,141 +180,181 @@ function StudentHome() {
     load().catch((e: Error) => setError(e.message));
   }, [load]);
 
-  async function act(fn: () => Promise<unknown>, ok?: string) {
-    setBusy(true);
+  async function act(kind: "consent" | "enroll" | "revoke", fn: () => Promise<unknown>, ok?: string) {
+    setBusy(kind);
     setError(null);
-    setNotice(null);
     try {
       await fn();
-      if (ok) setNotice(ok);
+      if (ok) toast.success(ok);
       await load();
     } catch (e) {
       setError((e as Error).message);
     } finally {
-      setBusy(false);
+      setBusy(null);
+      setProgress(0);
     }
   }
 
   async function enroll() {
     const fd = new FormData();
     files.forEach((f) => fd.append("files", f));
-    await act(async () => {
-      const job = await api<{ id: number }>("/students/me/face-enrollment", { method: "POST", body: fd });
-      // The worker processes selfies in the background; wait up to ~2 minutes.
-      for (let i = 0; i < 60; i++) {
-        await sleep(2000);
-        const st = await api<EnrollStatus>("/students/me/face-enrollment");
-        if (st.last_job?.id === job.id && st.last_job.status !== "pending") {
-          if (st.last_job.status === "failed") throw new Error(st.last_job.message ?? "Ảnh không hợp lệ");
-          return;
+    await act(
+      "enroll",
+      async () => {
+        setProgress(10);
+        const job = await api<{ id: number }>("/students/me/face-enrollment", { method: "POST", body: fd });
+        // The worker processes selfies in the background; wait up to ~2 minutes.
+        for (let i = 0; i < 60; i++) {
+          await sleep(2000);
+          setProgress(Math.min(95, 20 + i * 4));
+          const st = await api<EnrollStatus>("/students/me/face-enrollment");
+          if (st.last_job?.id === job.id && st.last_job.status !== "pending") {
+            if (st.last_job.status === "failed") throw new Error(st.last_job.message ?? "Ảnh không hợp lệ");
+            setFiles([]);
+            return;
+          }
         }
-      }
-      throw new Error("Hệ thống đang bận, bạn tải lại trang sau ít phút để xem kết quả.");
-    }, "Đăng ký khuôn mặt thành công.");
-    setFiles([]);
+        throw new Error("Hệ thống đang bận, bạn tải lại trang sau ít phút để xem kết quả.");
+      },
+      "Đăng ký khuôn mặt thành công",
+    );
   }
+
+  const summary = useMemo(() => {
+    const c: Record<string, number> = {};
+    for (const h of history ?? []) c[h.status] = (c[h.status] ?? 0) + 1;
+    return c;
+  }, [history]);
+  const rate = attendanceRate(summary);
+  const enrolled = status?.enrolled ?? false;
 
   return (
     <>
-      <ErrorText error={error} />
-      {notice && <p className="rounded-lg bg-emerald-50 p-2 text-sm text-emerald-800">{notice}</p>}
+      <PageHeader
+        eyebrow={me.student_code}
+        title={`Xin chào, ${me.full_name.split(" ").at(-1)}`}
+        description="Đăng ký khuôn mặt một lần, sau đó giảng viên chỉ cần chụp ảnh lớp."
+      />
+      <ErrorAlert error={error} />
 
-      <Card title="Đăng ký khuôn mặt">
-        {!consent ? (
-          <div className="space-y-3 text-sm">
-            <p>
-              Hệ thống dùng ảnh khuôn mặt của bạn để điểm danh. Chỉ lưu đặc trưng khuôn mặt đã mã hóa, không lưu ảnh
-              selfie. Bạn có thể rút đồng ý bất kỳ lúc nào; khi đó dữ liệu khuôn mặt bị xóa và bạn được điểm danh tay.
-            </p>
-            <Button disabled={busy} onClick={() => act(() => api("/students/me/consent", { method: "POST" }))}>
-              Tôi đồng ý
-            </Button>
-          </div>
-        ) : (
-          <div className="space-y-3 text-sm">
-            <p>
-              Trạng thái:{" "}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatTile label="Chuyên cần" value={rate === null ? null : Math.round(rate * 100)} suffix="%" icon={PercentIcon} tone="primary" />
+        <StatTile label="Buổi đã học" value={history ? history.length : null} icon={CalendarCheckIcon} />
+        <StatTile label="Đi trễ" value={history ? (summary.late ?? 0) : null} icon={ClockIcon} />
+        <StatTile label="Vắng" value={history ? (summary.absent ?? 0) : null} icon={XIcon} />
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-[1fr_1.2fr]">
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <ScanFaceIcon className="size-5 text-primary" /> Khuôn mặt của tôi
+            </CardTitle>
+            <CardDescription>
               {enrolled ? (
-                <Badge className="bg-emerald-100 text-emerald-800">Đã đăng ký</Badge>
+                <span className="inline-flex items-center gap-1.5 text-emerald-700">
+                  <CheckCircle2Icon className="size-4" /> Đã đăng ký ({status?.profiles} mẫu)
+                </span>
               ) : (
-                <Badge className="bg-amber-100 text-amber-800">Chưa đăng ký</Badge>
+                "Chưa đăng ký: bạn sẽ được điểm danh tay"
               )}
-            </p>
-            <p className="text-slate-600">
-              Chụp 3 đến 5 ảnh selfie: nhìn thẳng, hơi quay trái, hơi quay phải. Đủ sáng, không đeo khẩu trang.
-            </p>
-            <input
-              type="file"
-              accept="image/*"
-              capture="user"
-              multiple
-              onChange={(e) => setFiles((prev) => [...prev, ...Array.from(e.target.files ?? [])].slice(0, 5))}
-            />
-            <p>{files.length} ảnh đã chọn</p>
-            <div className="flex gap-2">
-              <Button disabled={busy || files.length < 3} onClick={() => void enroll()}>
-                {busy ? "Đang xử lý…" : enrolled ? "Đăng ký lại" : "Gửi ảnh"}
-              </Button>
-              {files.length > 0 && (
-                <Button variant="secondary" onClick={() => setFiles([])}>
-                  Chọn lại
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {!consent ? (
+              <>
+                <Alert variant="info">
+                  <ShieldCheckIcon />
+                  <AlertDescription>
+                    <p>
+                      Hệ thống chỉ lưu <b>đặc trưng khuôn mặt đã mã hoá</b>, không lưu ảnh selfie. Bạn có thể rút đồng ý bất kỳ
+                      lúc nào; khi đó dữ liệu khuôn mặt bị xoá và bạn được điểm danh tay.
+                    </p>
+                  </AlertDescription>
+                </Alert>
+                <Button
+                  className="w-full"
+                  disabled={!!busy}
+                  onClick={() => act("consent", () => api("/students/me/consent", { method: "POST" }), "Cảm ơn bạn đã đồng ý")}
+                >
+                  {busy === "consent" ? <Loader2Icon className="animate-spin" /> : <ShieldCheckIcon />}
+                  Tôi đồng ý cho xử lý khuôn mặt
                 </Button>
-              )}
-              <Button
-                variant="secondary"
-                disabled={busy}
-                onClick={() =>
-                  act(() => api("/students/me/consent", { method: "DELETE" }), "Đã rút đồng ý và xóa dữ liệu khuôn mặt.")
-                }
-              >
-                Rút đồng ý
-              </Button>
-            </div>
-          </div>
-        )}
-      </Card>
-
-      <Card title="Lịch sử điểm danh">
-        {history.length === 0 && <p className="text-sm text-slate-500">Chưa có buổi nào.</p>}
-        <ul className="divide-y text-sm">
-          {history.map((h) => (
-            <li key={h.session_id} className="flex items-center justify-between gap-2 py-2">
-              <span>
-                {h.class_name} · {formatTime(h.started_at)}
-                {h.check_in_at && h.status === "late" && (
-                  <span className="text-slate-500"> (vào lúc {formatTime(h.check_in_at)})</span>
+              </>
+            ) : (
+              <>
+                <p className="text-sm text-muted-foreground">
+                  Chụp {MIN_PHOTOS}–{MAX_PHOTOS} ảnh selfie đủ sáng, không đeo khẩu trang hay kính râm.
+                </p>
+                <SelfiePicker files={files} setFiles={setFiles} />
+                {busy === "enroll" && (
+                  <div className="space-y-1.5">
+                    <Progress value={progress} />
+                    <p className="text-xs text-muted-foreground">Đang kiểm tra ảnh…</p>
+                  </div>
                 )}
-              </span>
-              <span className="flex items-center gap-2">
-                <Badge className={STATUS_COLOR[h.status] ?? "bg-slate-100"}>{STATUS_LABEL[h.status] ?? h.status}</Badge>
-                {(h.status === "absent" || h.status === "late") && (
-                  <button
-                    className="text-indigo-600"
-                    onClick={() => {
-                      const reason = prompt("Lý do khiếu nại:");
-                      if (reason)
-                        void act(
-                          () =>
-                            api(`/students/me/attendance/${h.session_id}/appeals`, {
-                              method: "POST",
-                              body: JSON.stringify({ reason }),
-                            }),
-                          "Đã gửi khiếu nại.",
-                        );
-                    }}
+                <div className="flex flex-wrap gap-2">
+                  <Button disabled={!!busy || files.length < MIN_PHOTOS} onClick={() => void enroll()} className="flex-1">
+                    {busy === "enroll" ? <Loader2Icon className="animate-spin" /> : <CameraIcon />}
+                    {enrolled ? "Đăng ký lại" : `Gửi ${files.length || ""} ảnh`}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    className="text-destructive hover:bg-rose-50 hover:text-destructive"
+                    disabled={!!busy}
+                    onClick={() =>
+                      act("revoke", () => api("/students/me/consent", { method: "DELETE" }), "Đã rút đồng ý và xoá dữ liệu khuôn mặt")
+                    }
                   >
-                    Khiếu nại
-                  </button>
-                )}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </Card>
+                    <Trash2Icon /> Rút đồng ý
+                  </Button>
+                </div>
+              </>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <HistoryIcon className="size-5 text-primary" /> Lịch sử điểm danh
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {history && history.length > 0 && <StatusBar counts={summary} />}
+            {history?.length === 0 && (
+              <EmptyState icon={CalendarCheckIcon} title="Chưa có buổi học nào" description="Kết quả sẽ hiện ở đây sau mỗi buổi." />
+            )}
+            <ul className="divide-y">
+              {history?.map((h) => (
+                <li key={h.session_id} className="flex items-center justify-between gap-3 py-3 text-sm">
+                  <div className="min-w-0">
+                    <div className="truncate font-medium">{h.class_name}</div>
+                    <div className="text-xs text-muted-foreground">
+                      {formatTime(h.started_at)}
+                      {h.check_in_at && h.status === "late" && ` · vào lúc ${formatClock(h.check_in_at)}`}
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <StatusBadge status={h.status} />
+                    {(h.status === "absent" || h.status === "late") && (
+                      <Button size="sm" variant="ghost" onClick={() => setAppealFor(h)}>
+                        <MessageSquareWarningIcon /> <span className="hidden sm:inline">Khiếu nại</span>
+                      </Button>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+            {history === null && <Badge variant="secondary">Đang tải…</Badge>}
+          </CardContent>
+        </Card>
+      </div>
+      <AppealDialog row={appealFor} onClose={() => setAppealFor(null)} onSent={() => setAppealFor(null)} />
     </>
   );
 }
 
 export default function StudentPage() {
-  return <Shell role="student">{() => <StudentHome />}</Shell>;
+  return <Shell role="student">{(me) => <StudentHome me={me} />}</Shell>;
 }

@@ -22,7 +22,7 @@ def verify_password(password: str, password_hash: str) -> bool:
         return False
 
 
-def create_token(user_id: int, role: str, kind: str) -> str:
+def create_token(user_id: int, role: str, kind: str, version: int = 0) -> str:
     s = get_settings()
     lifetime = (
         timedelta(minutes=s.jwt_access_minutes)
@@ -34,6 +34,7 @@ def create_token(user_id: int, role: str, kind: str) -> str:
         "sub": str(user_id),
         "role": role,
         "type": kind,
+        "ver": version,
         "iat": now,
         "exp": now + lifetime,
     }

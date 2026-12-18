@@ -21,11 +21,12 @@ from app.models import (
     FaceProfile,
     MatchSuggestion,
     PhotoStatus,
+    RoundMark,
     RoundStatus,
     SessionPhoto,
     SuggestionStatus,
 )
-from app.storage import get_storage
+from app.storage import Storage, get_storage
 from face_ai import (
     Decision,
     MatchThresholds,
@@ -88,17 +89,44 @@ def class_gallery(db: Session, class_id: int, model_version: str) -> dict[int, n
 
 
 def process_round(round_id: int) -> None:
-    """Detect faces in new photos of a round, then (re)match all faces of the round."""
+    """Detect faces in new photos of a round, then (re)match all faces of the round.
+
+    If anything outside the per-photo loop fails (database, model), the round's pending
+    photos are marked failed and the round goes to review, so the lecturer is never left
+    waiting on a round stuck in "processing"; the error is re-raised for the queue log.
+    """
     db = get_sessionmaker()()
     try:
         _process_round(db, round_id)
         db.commit()
+    except Exception:
+        db.rollback()
+        _mark_round_failed(db, round_id)
+        raise
     finally:
         db.close()
 
 
-def _process_round(db: Session, round_id: int) -> None:
+def _mark_round_failed(db: Session, round_id: int) -> None:
     rnd = db.get(AttendanceRound, round_id)
+    if rnd is None or rnd.status == RoundStatus.CONFIRMED:
+        return
+    for photo in db.scalars(
+        select(SessionPhoto).where(
+            SessionPhoto.round_id == round_id, SessionPhoto.status == PhotoStatus.PENDING
+        )
+    ):
+        photo.status = PhotoStatus.FAILED
+        photo.error = "ProcessingError"
+        photo.processed_at = datetime.now(UTC)
+    rnd.status = RoundStatus.REVIEW
+    db.commit()
+
+
+def _process_round(db: Session, round_id: int) -> None:
+    # Row lock: two uploads to the same round enqueue two jobs; with several workers they
+    # must not detect the same pending photo twice.
+    rnd = db.get(AttendanceRound, round_id, with_for_update=True)
     if rnd is None or rnd.status == RoundStatus.CONFIRMED:
         return
     sess = db.get(ClassSession, rnd.session_id)
@@ -141,7 +169,11 @@ def _process_round(db: Session, round_id: int) -> None:
         db.scalars(
             select(Detection)
             .join(SessionPhoto, SessionPhoto.id == Detection.photo_id)
-            .where(SessionPhoto.round_id == round_id, Detection.embedding.is_not(None))
+            .where(
+                SessionPhoto.round_id == round_id,
+                Detection.embedding.is_not(None),
+                Detection.model_version == eng.model_version,
+            )
             .order_by(Detection.id)
         )
     )
@@ -151,6 +183,7 @@ def _process_round(db: Session, round_id: int) -> None:
         [d.quality for d in detections],
         gallery,
         thresholds(),
+        groups=[d.photo_id for d in detections],
     )
     for m in matches:
         d = detections[m.face_index]
@@ -219,24 +252,46 @@ def process_enrollment(job_id: int) -> None:
     """Worker job: embed the selfies of an enrollment job, then delete them."""
     db = get_sessionmaker()()
     storage = get_storage()
+    errors: list[str] = ["Lỗi hệ thống khi xử lý ảnh, vui lòng thử lại"]
     try:
         job = db.get(EnrollmentJob, job_id)
         if job is None or job.status != "pending":
             return
-        images = [storage.get(k) for k in job.storage_keys]
-        saved, _, errors = enroll_faces(db, job.student_id, images)
-        job.status = "failed" if errors else "done"
-        job.message = "; ".join(errors) if errors else f"Đã lưu {saved} ảnh"
-        job.finished_at = datetime.now(UTC)
-        for k in job.storage_keys:
-            storage.delete(k)
-        job.storage_keys = []
-        db.commit()
         student_id = job.student_id
+        keys = list(job.storage_keys)
+        try:
+            if not _has_consent(db, student_id):
+                errors = ["Chưa đồng ý xử lý dữ liệu khuôn mặt"]
+            else:
+                images = [storage.get(k) for k in keys]
+                saved, _, errors = enroll_faces(db, student_id, images)
+        except Exception:
+            db.rollback()  # `job` stays in the session and reloads below
+            raise
+        finally:
+            # Selfies are biometric data: delete them whatever happened above.
+            _delete_keys(storage, keys)
+            job.storage_keys = []
+            job.status = "failed" if errors else "done"
+            job.message = "; ".join(errors) if errors else f"Đã lưu {saved} ảnh"
+            job.finished_at = datetime.now(UTC)
+            db.commit()
     finally:
         db.close()
     if not errors:
         rematch_unknown_faces(student_id)
+
+
+def _has_consent(db: Session, student_id: int) -> bool:
+    return student_id in consenting_students(db, [student_id])
+
+
+def _delete_keys(storage: Storage, keys: list[str]) -> None:
+    for k in keys:
+        try:
+            storage.delete(k)
+        except Exception:  # keep going: the cleanup job retries leftovers
+            continue
 
 
 def rematch_unknown_faces(student_id: int) -> None:
@@ -279,9 +334,20 @@ def _rematch(db: Session, student_id: int) -> None:
             Detection.expires_at > now,
         )
     ).all()
+    if not _has_consent(db, student_id):
+        return
+    already_seen = set(
+        db.scalars(
+            select(RoundMark.round_id).where(
+                RoundMark.student_id == student_id, RoundMark.seen.is_(True)
+            )
+        )
+    )
     low = thresholds().low
     best_per_round: dict[int, tuple[Detection, float]] = {}
     for det, round_id in rows:
+        if round_id in already_seen:  # nothing to add: the student already counts there
+            continue
         score = score_against(np.asarray(det.embedding, dtype=np.float32), gallery)
         if score >= low and score > best_per_round.get(round_id, (det, -1.0))[1]:
             best_per_round[round_id] = (det, score)
@@ -305,11 +371,12 @@ def _rematch(db: Session, student_id: int) -> None:
 
 
 def cleanup_expired() -> dict[str, int]:
-    """Daily job: delete class photos and unknown-face embeddings past retention."""
+    """Daily job: delete class photos and unknown-face embeddings past retention, and the
+    selfies of enrollment jobs that never finished (worker crash)."""
     db = get_sessionmaker()()
     storage = get_storage()
     now = datetime.now(UTC)
-    removed = {"photos": 0, "embeddings": 0}
+    removed = {"photos": 0, "embeddings": 0, "enrollment_jobs": 0}
     try:
         for photo in db.scalars(
             select(SessionPhoto).where(
@@ -325,6 +392,18 @@ def cleanup_expired() -> dict[str, int]:
         ):
             det.embedding = None
             removed["embeddings"] += 1
+        stale = now - timedelta(hours=get_settings().enrollment_job_max_hours)
+        for job in db.scalars(
+            select(EnrollmentJob).where(
+                EnrollmentJob.created_at <= stale, EnrollmentJob.status == "pending"
+            )
+        ):
+            _delete_keys(storage, list(job.storage_keys))
+            job.storage_keys = []
+            job.status = "failed"
+            job.message = "Quá thời gian xử lý, vui lòng đăng ký lại"
+            job.finished_at = now
+            removed["enrollment_jobs"] += 1
         db.commit()
     finally:
         db.close()

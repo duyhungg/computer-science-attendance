@@ -30,6 +30,7 @@ HTTPS_BIND=127.0.0.1:$((HTTP_PORT + 1))"
   DET=960; [ "$MEM_GB" -ge 6 ] && DET=1280
   cat > .env <<EOF
 DOMAIN=$DOMAIN
+APP_ENV=production
 POSTGRES_PASSWORD=$(openssl rand -hex 24)
 JWT_SECRET=$(openssl rand -hex 32)
 FACE_ENGINE=insightface
@@ -66,7 +67,7 @@ fi
 REPO="$(pwd)"
 ( crontab -l 2>/dev/null | grep -v 'attendance' || true
   echo "15 2 * * * cd $REPO && bash infra/backup.sh >> /var/log/attendance-backup.log 2>&1 # attendance"
-  echo "30 3 * * * cd $REPO && docker compose exec -T api python -m app.worker.cleanup >> /var/log/attendance-cleanup.log 2>&1 # attendance"
+  echo "30 3 * * * cd $REPO && docker compose run --rm -T --no-deps api python -m app.worker.cleanup >> /var/log/attendance-cleanup.log 2>&1 # attendance"
 ) | crontab -
 
 echo
