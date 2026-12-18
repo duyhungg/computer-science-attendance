@@ -17,6 +17,7 @@ from app.models import (
     Consent,
     Detection,
     Enrollment,
+    EnrollmentJob,
     FaceProfile,
     MatchSuggestion,
     PhotoStatus,
@@ -25,7 +26,14 @@ from app.models import (
     SuggestionStatus,
 )
 from app.storage import get_storage
-from face_ai import Decision, MatchThresholds, get_engine, match_faces, score_against
+from face_ai import (
+    Decision,
+    MatchThresholds,
+    get_engine,
+    match_faces,
+    model_version_for,
+    score_against,
+)
 from face_ai.engine import load_image
 
 
@@ -37,7 +45,13 @@ def thresholds() -> MatchThresholds:
 
 
 def engine():  # type: ignore[no-untyped-def]
+    """Load the face model. Only the worker should call this (it costs ~700 MB RAM)."""
     return get_engine(get_settings().face_engine)
+
+
+def model_version() -> str:
+    """Current model version, without loading the model (safe in the API process)."""
+    return model_version_for(get_settings().face_engine)
 
 
 def expiry_for(cls: Class) -> datetime:
@@ -201,6 +215,30 @@ def enroll_faces(db: Session, student_id: int, images: list[bytes]) -> tuple[int
     return len(embeddings), eng.model_version, []
 
 
+def process_enrollment(job_id: int) -> None:
+    """Worker job: embed the selfies of an enrollment job, then delete them."""
+    db = get_sessionmaker()()
+    storage = get_storage()
+    try:
+        job = db.get(EnrollmentJob, job_id)
+        if job is None or job.status != "pending":
+            return
+        images = [storage.get(k) for k in job.storage_keys]
+        saved, _, errors = enroll_faces(db, job.student_id, images)
+        job.status = "failed" if errors else "done"
+        job.message = "; ".join(errors) if errors else f"Đã lưu {saved} ảnh"
+        job.finished_at = datetime.now(UTC)
+        for k in job.storage_keys:
+            storage.delete(k)
+        job.storage_keys = []
+        db.commit()
+        student_id = job.student_id
+    finally:
+        db.close()
+    if not errors:
+        rematch_unknown_faces(student_id)
+
+
 def rematch_unknown_faces(student_id: int) -> None:
     """After a (late) enrollment, look for this student among unknown faces
     of classes they attend, in sessions that are still within retention."""
@@ -213,13 +251,13 @@ def rematch_unknown_faces(student_id: int) -> None:
 
 
 def _rematch(db: Session, student_id: int) -> None:
-    eng = engine()
+    version = model_version()
     profiles = [
         np.asarray(p.embedding, dtype=np.float32)
         for p in db.scalars(
             select(FaceProfile).where(
                 FaceProfile.student_id == student_id,
-                FaceProfile.model_version == eng.model_version,
+                FaceProfile.model_version == version,
             )
         )
     ]
@@ -237,7 +275,7 @@ def _rematch(db: Session, student_id: int) -> None:
             Enrollment.student_id == student_id,
             Detection.decision == Decision.UNKNOWN,
             Detection.embedding.is_not(None),
-            Detection.model_version == eng.model_version,
+            Detection.model_version == version,
             Detection.expires_at > now,
         )
     ).all()

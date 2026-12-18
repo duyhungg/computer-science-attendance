@@ -4,7 +4,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from app.core.db import get_sessionmaker
-from app.models import Detection, FaceProfile, SessionPhoto
+from app.models import Detection, EnrollmentJob, FaceProfile, SessionPhoto
 from app.services.recognition import cleanup_expired
 from tests.conftest import login, png
 
@@ -75,9 +75,17 @@ def enroll(client: TestClient, i: int, colour: tuple[int, int, int]) -> dict[str
     assert client.post(f"{API}/students/me/consent", headers=h).status_code == 201
     files = [("files", (f"{n}.png", png([colour]), "image/png")) for n in range(3)]
     r = client.post(f"{API}/students/me/face-enrollment", headers=h, files=files)
-    assert r.status_code == 200, r.text
-    assert r.json()["profiles_saved"] == 3
+    assert r.status_code == 202, r.text
+    status = client.get(f"{API}/students/me/face-enrollment", headers=h).json()
+    assert status["enrolled"] and status["profiles"] == 3, status
+    assert status["last_job"]["status"] == "done"
     return h
+
+
+def enroll_status(client: TestClient, h: dict[str, str], files) -> dict:
+    r = client.post(f"{API}/students/me/face-enrollment", headers=h, files=files)
+    assert r.status_code == 202, r.text
+    return client.get(f"{API}/students/me/face-enrollment", headers=h).json()
 
 
 def upload(client: TestClient, h: dict[str, str], round_id: int, colours) -> None:
@@ -248,25 +256,25 @@ def test_enrollment_rules(client, admin_headers) -> None:
         client.post(f"{API}/students/me/face-enrollment", headers=h, files=files).status_code == 403
     )
     client.post(f"{API}/students/me/consent", headers=h)
-    # exactly one face per selfie
+    # exactly one face per selfie (checked by the worker)
     bad = [("files", (f"{n}.png", png([RED, GREEN]), "image/png")) for n in range(3)]
-    r = client.post(f"{API}/students/me/face-enrollment", headers=h, files=bad)
-    assert r.status_code == 400 and "đúng 1 khuôn mặt" in r.json()["detail"]
+    st = enroll_status(client, h, bad)
+    assert st["last_job"]["status"] == "failed" and "đúng 1 khuôn mặt" in st["last_job"]["message"]
+    assert not st["enrolled"]
     # same person in every selfie
     mixed = [
         ("files", (f"{n}.png", png([c]), "image/png")) for n, c in enumerate([RED, RED, GREEN])
     ]
-    assert (
-        client.post(f"{API}/students/me/face-enrollment", headers=h, files=mixed).status_code == 400
-    )
+    assert enroll_status(client, h, mixed)["last_job"]["status"] == "failed"
     # too few photos
-    assert (
-        client.post(f"{API}/students/me/face-enrollment", headers=h, files=files[:2]).status_code
-        == 400
-    )
-    assert (
-        client.post(f"{API}/students/me/face-enrollment", headers=h, files=files).status_code == 200
-    )
+    r = client.post(f"{API}/students/me/face-enrollment", headers=h, files=files[:2])
+    assert r.status_code == 400
+    st = enroll_status(client, h, files)
+    assert st["enrolled"] and st["last_job"]["status"] == "done"
+    # selfies are deleted from storage once embedded
+    db = get_sessionmaker()()
+    assert all(j.storage_keys == [] for j in db.scalars(select(EnrollmentJob)))
+    db.close()
     # revoking consent deletes face data
     assert client.delete(f"{API}/students/me/consent", headers=h).status_code == 204
     db = get_sessionmaker()()

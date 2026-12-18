@@ -53,7 +53,7 @@ router = APIRouter(tags=["lecturer"])
 def _roster_entries(db: DB, class_id: int) -> list[RosterEntry]:
     students = attendance_service.roster(db, class_id)
     with_face = attendance_service.students_with_face(
-        db, [s.id for s in students], recognition.engine().model_version
+        db, [s.id for s in students], recognition.model_version()
     )
     return [
         RosterEntry(

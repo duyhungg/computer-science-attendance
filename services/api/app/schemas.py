@@ -172,9 +172,18 @@ class ConsentOut(ORM):
     revoked_at: datetime | None
 
 
-class EnrollmentResult(BaseModel):
-    profiles_saved: int
-    model_version: str
+class EnrollmentJobOut(ORM):
+    id: int
+    status: str
+    message: str | None
+    created_at: datetime
+    finished_at: datetime | None
+
+
+class EnrollmentStatus(BaseModel):
+    enrolled: bool
+    profiles: int
+    last_job: EnrollmentJobOut | None
 
 
 class MyAttendanceRow(BaseModel):

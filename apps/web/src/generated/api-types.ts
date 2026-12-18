@@ -412,7 +412,10 @@ export interface paths {
         /** Enrollment Status */
         get: operations["enrollment_status_api_v1_students_me_face_enrollment_get"];
         put?: never;
-        /** Enroll Face */
+        /**
+         * Enroll Face
+         * @description Queue the selfies for the worker; poll GET /face-enrollment for the result.
+         */
         post: operations["enroll_face_api_v1_students_me_face_enrollment_post"];
         delete?: never;
         options?: never;
@@ -645,12 +648,29 @@ export interface components {
             /** Student Codes */
             student_codes: string[];
         };
-        /** EnrollmentResult */
-        EnrollmentResult: {
-            /** Profiles Saved */
-            profiles_saved: number;
-            /** Model Version */
-            model_version: string;
+        /** EnrollmentJobOut */
+        EnrollmentJobOut: {
+            /** Id */
+            id: number;
+            /** Status */
+            status: string;
+            /** Message */
+            message: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Finished At */
+            finished_at: string | null;
+        };
+        /** EnrollmentStatus */
+        EnrollmentStatus: {
+            /** Enrolled */
+            enrolled: boolean;
+            /** Profiles */
+            profiles: number;
+            last_job: components["schemas"]["EnrollmentJobOut"] | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1704,9 +1724,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["EnrollmentStatus"];
                 };
             };
         };
@@ -1725,12 +1743,12 @@ export interface operations {
         };
         responses: {
             /** @description Successful Response */
-            200: {
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["EnrollmentResult"];
+                    "application/json": components["schemas"]["EnrollmentJobOut"];
                 };
             };
             /** @description Validation Error */

@@ -1248,9 +1248,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
-         "type": "object",
-         "title": "Response Enrollment Status Api V1 Students Me Face Enrollment Get"
+         "$ref": "#/components/schemas/EnrollmentStatus"
         }
        }
       }
@@ -1267,6 +1265,7 @@
      "student"
     ],
     "summary": "Enroll Face",
+    "description": "Queue the selfies for the worker; poll GET /face-enrollment for the result.",
     "operationId": "enroll_face_api_v1_students_me_face_enrollment_post",
     "requestBody": {
      "content": {
@@ -1279,12 +1278,12 @@
      "required": true
     },
     "responses": {
-     "200": {
+     "202": {
       "description": "Successful Response",
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/EnrollmentResult"
+         "$ref": "#/components/schemas/EnrollmentJobOut"
         }
        }
       }
@@ -1881,23 +1880,83 @@
     ],
     "title": "EnrollmentIn"
    },
-   "EnrollmentResult": {
+   "EnrollmentJobOut": {
     "properties": {
-     "profiles_saved": {
+     "id": {
       "type": "integer",
-      "title": "Profiles Saved"
+      "title": "Id"
      },
-     "model_version": {
+     "status": {
       "type": "string",
-      "title": "Model Version"
+      "title": "Status"
+     },
+     "message": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Message"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "finished_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Finished At"
      }
     },
     "type": "object",
     "required": [
-     "profiles_saved",
-     "model_version"
+     "id",
+     "status",
+     "message",
+     "created_at",
+     "finished_at"
     ],
-    "title": "EnrollmentResult"
+    "title": "EnrollmentJobOut"
+   },
+   "EnrollmentStatus": {
+    "properties": {
+     "enrolled": {
+      "type": "boolean",
+      "title": "Enrolled"
+     },
+     "profiles": {
+      "type": "integer",
+      "title": "Profiles"
+     },
+     "last_job": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/EnrollmentJobOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "enrolled",
+     "profiles",
+     "last_job"
+    ],
+    "title": "EnrollmentStatus"
    },
    "HTTPValidationError": {
     "properties": {

@@ -95,6 +95,17 @@ class FakeEngine:
         return l2_normalize(rng.standard_normal(EMBEDDING_DIM).astype(np.float32))
 
 
+def model_version_for(name: str) -> str:
+    """The model_version an engine would report, without loading any model."""
+    if name == "fake":
+        return FakeEngine.model_version
+    if name == "insightface":
+        from face_ai.insightface_engine import model_version
+
+        return model_version()
+    raise ValueError(f"Unknown face engine: {name}")
+
+
 @lru_cache(maxsize=2)
 def get_engine(name: str) -> FaceEngine:
     """Return a cached engine instance. name: 'insightface' or 'fake'."""

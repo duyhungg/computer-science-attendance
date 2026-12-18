@@ -1,3 +1,4 @@
+import secrets
 from datetime import UTC, datetime
 from typing import Annotated
 
@@ -15,14 +16,23 @@ from app.models import (
     ClassSession,
     Consent,
     Enrollment,
+    EnrollmentJob,
     FaceProfile,
     Student,
 )
 from app.queue import enqueue
-from app.schemas import AppealIn, AppealOut, ConsentOut, EnrollmentResult, MyAttendanceRow
+from app.schemas import (
+    AppealIn,
+    AppealOut,
+    ConsentOut,
+    EnrollmentJobOut,
+    EnrollmentStatus,
+    MyAttendanceRow,
+)
 from app.services import recognition
 from app.services.audit import audit
 from app.services.uploads import read_image
+from app.storage import get_storage
 
 router = APIRouter(prefix="/students/me", tags=["student"])
 
@@ -74,13 +84,14 @@ def revoke_consent(db: DB, user: StudentUser) -> None:
     db.commit()
 
 
-@router.post("/face-enrollment", response_model=EnrollmentResult)
+@router.post("/face-enrollment", response_model=EnrollmentJobOut, status_code=202)
 async def enroll_face(
     request: Request,
     db: DB,
     user: StudentUser,
     files: Annotated[list[UploadFile], File()],
-) -> EnrollmentResult:
+) -> EnrollmentJob:
+    """Queue the selfies for the worker; poll GET /face-enrollment for the result."""
     rate_limit(request, "enroll", limit=10, window_seconds=3600)
     s = get_settings()
     st = _me(db, user)
@@ -88,30 +99,45 @@ async def enroll_face(
         raise forbidden("Cần đồng ý xử lý dữ liệu khuôn mặt trước khi đăng ký")
     if not (s.enrollment_min_photos <= len(files) <= s.enrollment_max_photos):
         raise bad_request(f"Cần từ {s.enrollment_min_photos} đến {s.enrollment_max_photos} ảnh")
-    images = [(await read_image(f))[0] for f in files]
-    saved, version, errors = recognition.enroll_faces(db, st.id, images)
-    if errors:
-        db.rollback()
-        raise bad_request("; ".join(errors))
-    audit(db, user.id, "enroll_face", "student", st.id, after={"profiles": saved})
+    images = [await read_image(f) for f in files]
+    job = EnrollmentJob(student_id=st.id, status="pending", storage_keys=[])
+    db.add(job)
+    db.flush()
+    storage = get_storage()
+    keys = []
+    for i, (data, ctype) in enumerate(images):
+        key = f"enrollment/{st.id}/{job.id}-{i}-{secrets.token_hex(4)}"
+        storage.put(key, data, ctype)
+        keys.append(key)
+    job.storage_keys = keys
+    audit(db, user.id, "enroll_face", "student", st.id, after={"job": job.id})
     db.commit()
-    # Look for this student among unknown faces of earlier rounds (late enrollment).
-    enqueue(recognition.rematch_unknown_faces, st.id)
-    return EnrollmentResult(profiles_saved=saved, model_version=version)
+    enqueue(recognition.process_enrollment, job.id)
+    db.refresh(job)
+    return job
 
 
-@router.get("/face-enrollment")
-def enrollment_status(db: DB, user: StudentUser) -> dict[str, object]:
+@router.get("/face-enrollment", response_model=EnrollmentStatus)
+def enrollment_status(db: DB, user: StudentUser) -> EnrollmentStatus:
     st = _me(db, user)
-    version = recognition.engine().model_version
     count = len(
         db.scalars(
             select(FaceProfile.id).where(
-                FaceProfile.student_id == st.id, FaceProfile.model_version == version
+                FaceProfile.student_id == st.id,
+                FaceProfile.model_version == recognition.model_version(),
             )
         ).all()
     )
-    return {"enrolled": count > 0, "profiles": count}
+    last = db.scalar(
+        select(EnrollmentJob)
+        .where(EnrollmentJob.student_id == st.id)
+        .order_by(EnrollmentJob.id.desc())
+    )
+    return EnrollmentStatus(
+        enrolled=count > 0,
+        profiles=count,
+        last_job=EnrollmentJobOut.model_validate(last) if last else None,
+    )
 
 
 @router.get("/attendance", response_model=list[MyAttendanceRow])

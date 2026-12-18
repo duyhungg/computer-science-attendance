@@ -18,6 +18,11 @@ MODEL_NAME = os.environ.get("INSIGHTFACE_MODEL", "buffalo_l")
 DET_SIZE = int(os.environ.get("INSIGHTFACE_DET_SIZE", "1280"))
 
 
+def model_version() -> str:
+    # Embeddings only depend on the recognition model, not on the detector size.
+    return f"insightface-{MODEL_NAME}"
+
+
 class InsightFaceEngine:
     def __init__(self) -> None:
         from insightface.app import FaceAnalysis
@@ -30,7 +35,7 @@ class InsightFaceEngine:
         )
         # A large det_size keeps small faces at the back of the classroom.
         self._app.prepare(ctx_id=0, det_size=(DET_SIZE, DET_SIZE))
-        self.model_version = f"insightface-{MODEL_NAME}-det{DET_SIZE}"
+        self.model_version = model_version()
 
     def analyze(self, image: Image.Image) -> list[DetectedFace]:
         bgr = np.asarray(image.convert("RGB"))[:, :, ::-1].copy()

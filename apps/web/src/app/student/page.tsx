@@ -8,6 +8,12 @@ import { STATUS_COLOR, STATUS_LABEL, formatTime } from "@/lib/labels";
 import type { MyAttendanceRow } from "@/lib/types";
 
 type Consent = { version: string; accepted_at: string } | null;
+type EnrollStatus = {
+  enrolled: boolean;
+  last_job: { id: number; status: string; message: string | null } | null;
+};
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function StudentHome() {
   const [consent, setConsent] = useState<Consent>(null);
@@ -22,7 +28,7 @@ function StudentHome() {
     () =>
       Promise.all([
         api<Consent>("/students/me/consent"),
-        api<{ enrolled: boolean }>("/students/me/face-enrollment"),
+        api<EnrollStatus>("/students/me/face-enrollment"),
         api<MyAttendanceRow[]>("/students/me/attendance"),
       ]).then(([c, e, h]) => {
         setConsent(c);
@@ -54,10 +60,19 @@ function StudentHome() {
   async function enroll() {
     const fd = new FormData();
     files.forEach((f) => fd.append("files", f));
-    await act(
-      () => api("/students/me/face-enrollment", { method: "POST", body: fd }),
-      "Đăng ký khuôn mặt thành công.",
-    );
+    await act(async () => {
+      const job = await api<{ id: number }>("/students/me/face-enrollment", { method: "POST", body: fd });
+      // The worker processes selfies in the background; wait up to ~2 minutes.
+      for (let i = 0; i < 60; i++) {
+        await sleep(2000);
+        const st = await api<EnrollStatus>("/students/me/face-enrollment");
+        if (st.last_job?.id === job.id && st.last_job.status !== "pending") {
+          if (st.last_job.status === "failed") throw new Error(st.last_job.message ?? "Ảnh không hợp lệ");
+          return;
+        }
+      }
+      throw new Error("Hệ thống đang bận, bạn tải lại trang sau ít phút để xem kết quả.");
+    }, "Đăng ký khuôn mặt thành công.");
     setFiles([]);
   }
 
@@ -100,7 +115,7 @@ function StudentHome() {
             <p>{files.length} ảnh đã chọn</p>
             <div className="flex gap-2">
               <Button disabled={busy || files.length < 3} onClick={() => void enroll()}>
-                {enrolled ? "Đăng ký lại" : "Gửi ảnh"}
+                {busy ? "Đang xử lý…" : enrolled ? "Đăng ký lại" : "Gửi ảnh"}
               </Button>
               {files.length > 0 && (
                 <Button variant="secondary" onClick={() => setFiles([])}>

@@ -240,6 +240,21 @@ class MatchSuggestion(Base):
     decided_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
 
 
+class EnrollmentJob(Base):
+    """Selfies wait in storage until the worker embeds them, then are deleted."""
+
+    __tablename__ = "enrollment_jobs"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    student_id: Mapped[int] = mapped_column(
+        ForeignKey("students.id", ondelete="CASCADE"), index=True
+    )
+    status: Mapped[str] = mapped_column(String(20), default="pending")  # pending|done|failed
+    message: Mapped[str | None] = mapped_column(String(1000))
+    storage_keys: Mapped[list[str]] = mapped_column(JSON, default=list)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class Appeal(Base):
     __tablename__ = "appeals"
     id: Mapped[int] = mapped_column(primary_key=True)

@@ -35,3 +35,4 @@ eval/manifest.json
 *.tsbuildinfo
 next-env.d.ts
 *.egg-info/
+backups/
