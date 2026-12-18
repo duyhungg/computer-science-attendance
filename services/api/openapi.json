@@ -294,6 +294,98 @@
     ]
    }
   },
+  "/api/v1/classes/import/preview": {
+   "post": {
+    "tags": [
+     "lecturer"
+    ],
+    "summary": "Preview Roster Import",
+    "operationId": "preview_roster_import_api_v1_classes_import_preview_post",
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_preview_roster_import_api_v1_classes_import_preview_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RosterPreview"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ]
+   }
+  },
+  "/api/v1/classes/import": {
+   "post": {
+    "tags": [
+     "lecturer"
+    ],
+    "summary": "Import Class Roster",
+    "operationId": "import_class_roster_api_v1_classes_import_post",
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_import_class_roster_api_v1_classes_import_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RosterImportResult"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ]
+   }
+  },
   "/api/v1/classes/{class_id}": {
    "get": {
     "tags": [
@@ -1610,6 +1702,48 @@
     ],
     "title": "Body_enroll_face_api_v1_students_me_face_enrollment_post"
    },
+   "Body_import_class_roster_api_v1_classes_import_post": {
+    "properties": {
+     "file": {
+      "type": "string",
+      "format": "binary",
+      "contentMediaType": "application/octet-stream",
+      "title": "File"
+     },
+     "course_code": {
+      "type": "string",
+      "maxLength": 50,
+      "minLength": 1,
+      "title": "Course Code"
+     },
+     "name": {
+      "type": "string",
+      "maxLength": 255,
+      "minLength": 1,
+      "title": "Name"
+     },
+     "semester": {
+      "type": "string",
+      "maxLength": 20,
+      "minLength": 1,
+      "title": "Semester"
+     },
+     "semester_end": {
+      "type": "string",
+      "format": "date",
+      "title": "Semester End"
+     }
+    },
+    "type": "object",
+    "required": [
+     "file",
+     "course_code",
+     "name",
+     "semester",
+     "semester_end"
+    ],
+    "title": "Body_import_class_roster_api_v1_classes_import_post"
+   },
    "Body_login_api_v1_auth_login_post": {
     "properties": {
      "grant_type": {
@@ -1668,6 +1802,21 @@
      "password"
     ],
     "title": "Body_login_api_v1_auth_login_post"
+   },
+   "Body_preview_roster_import_api_v1_classes_import_preview_post": {
+    "properties": {
+     "file": {
+      "type": "string",
+      "format": "binary",
+      "contentMediaType": "application/octet-stream",
+      "title": "File"
+     }
+    },
+    "type": "object",
+    "required": [
+     "file"
+    ],
+    "title": "Body_preview_roster_import_api_v1_classes_import_preview_post"
    },
    "Body_upload_photo_api_v1_rounds__round_id__photos_post": {
     "properties": {
@@ -1971,6 +2120,41 @@
     "type": "object",
     "title": "HTTPValidationError"
    },
+   "ImportedAccountOut": {
+    "properties": {
+     "student_code": {
+      "type": "string",
+      "title": "Student Code"
+     },
+     "full_name": {
+      "type": "string",
+      "title": "Full Name"
+     },
+     "login": {
+      "type": "string",
+      "title": "Login"
+     },
+     "password": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Password"
+     }
+    },
+    "type": "object",
+    "required": [
+     "student_code",
+     "full_name",
+     "login",
+     "password"
+    ],
+    "title": "ImportedAccountOut"
+   },
    "MeOut": {
     "properties": {
      "id": {
@@ -1979,7 +2163,6 @@
      },
      "email": {
       "type": "string",
-      "format": "email",
       "title": "Email"
      },
      "full_name": {
@@ -2179,6 +2362,137 @@
      "has_face"
     ],
     "title": "RosterEntry"
+   },
+   "RosterImportResult": {
+    "properties": {
+     "class": {
+      "$ref": "#/components/schemas/ClassOut"
+     },
+     "created": {
+      "type": "integer",
+      "title": "Created"
+     },
+     "existing": {
+      "type": "integer",
+      "title": "Existing"
+     },
+     "accounts": {
+      "items": {
+       "$ref": "#/components/schemas/ImportedAccountOut"
+      },
+      "type": "array",
+      "title": "Accounts"
+     }
+    },
+    "type": "object",
+    "required": [
+     "class",
+     "created",
+     "existing",
+     "accounts"
+    ],
+    "title": "RosterImportResult"
+   },
+   "RosterPreview": {
+    "properties": {
+     "course_code": {
+      "type": "string",
+      "title": "Course Code"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "semester": {
+      "type": "string",
+      "title": "Semester"
+     },
+     "semester_end": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Semester End"
+     },
+     "lecturer_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Lecturer Name"
+     },
+     "students": {
+      "items": {
+       "$ref": "#/components/schemas/RosterStudentOut"
+      },
+      "type": "array",
+      "title": "Students"
+     }
+    },
+    "type": "object",
+    "required": [
+     "course_code",
+     "name",
+     "semester",
+     "semester_end",
+     "lecturer_name",
+     "students"
+    ],
+    "title": "RosterPreview"
+   },
+   "RosterStudentOut": {
+    "properties": {
+     "student_code": {
+      "type": "string",
+      "title": "Student Code"
+     },
+     "full_name": {
+      "type": "string",
+      "title": "Full Name"
+     },
+     "birth_date": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Birth Date"
+     },
+     "admin_class": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Admin Class"
+     },
+     "exists": {
+      "type": "boolean",
+      "title": "Exists",
+      "default": false
+     }
+    },
+    "type": "object",
+    "required": [
+     "student_code",
+     "full_name"
+    ],
+    "title": "RosterStudentOut"
    },
    "RoundConfirmIn": {
     "properties": {
@@ -2488,7 +2802,6 @@
      },
      "email": {
       "type": "string",
-      "format": "email",
       "title": "Email"
      },
      "full_name": {

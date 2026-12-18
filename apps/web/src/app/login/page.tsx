@@ -31,9 +31,11 @@ export default function LoginPage() {
       <form onSubmit={submit} className="w-full max-w-sm space-y-4 rounded-xl border bg-white p-6 shadow-sm">
         <h1 className="text-xl font-semibold">Đăng nhập</h1>
         <label className="block text-sm">
-          Email
+          Email hoặc mã sinh viên
           <input
-            type="email"
+            type="text"
+            autoComplete="username"
+            autoCapitalize="none"
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}

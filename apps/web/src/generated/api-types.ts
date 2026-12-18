@@ -123,6 +123,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/classes/import/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview Roster Import */
+        post: operations["preview_roster_import_api_v1_classes_import_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/classes/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import Class Roster */
+        post: operations["import_class_roster_api_v1_classes_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/classes/{class_id}": {
         parameters: {
             query?: never;
@@ -534,6 +568,25 @@ export interface components {
             /** Files */
             files: string[];
         };
+        /** Body_import_class_roster_api_v1_classes_import_post */
+        Body_import_class_roster_api_v1_classes_import_post: {
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
+            /** Course Code */
+            course_code: string;
+            /** Name */
+            name: string;
+            /** Semester */
+            semester: string;
+            /**
+             * Semester End
+             * Format: date
+             */
+            semester_end: string;
+        };
         /** Body_login_api_v1_auth_login_post */
         Body_login_api_v1_auth_login_post: {
             /** Grant Type */
@@ -557,6 +610,14 @@ export interface components {
              * Format: password
              */
             client_secret?: string | null;
+        };
+        /** Body_preview_roster_import_api_v1_classes_import_preview_post */
+        Body_preview_roster_import_api_v1_classes_import_preview_post: {
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
         };
         /** Body_upload_photo_api_v1_rounds__round_id__photos_post */
         Body_upload_photo_api_v1_rounds__round_id__photos_post: {
@@ -677,14 +738,22 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** ImportedAccountOut */
+        ImportedAccountOut: {
+            /** Student Code */
+            student_code: string;
+            /** Full Name */
+            full_name: string;
+            /** Login */
+            login: string;
+            /** Password */
+            password: string | null;
+        };
         /** MeOut */
         MeOut: {
             /** Id */
             id: number;
-            /**
-             * Email
-             * Format: email
-             */
+            /** Email */
             email: string;
             /** Full Name */
             full_name: string;
@@ -745,6 +814,47 @@ export interface components {
             full_name: string;
             /** Has Face */
             has_face: boolean;
+        };
+        /** RosterImportResult */
+        RosterImportResult: {
+            class: components["schemas"]["ClassOut"];
+            /** Created */
+            created: number;
+            /** Existing */
+            existing: number;
+            /** Accounts */
+            accounts: components["schemas"]["ImportedAccountOut"][];
+        };
+        /** RosterPreview */
+        RosterPreview: {
+            /** Course Code */
+            course_code: string;
+            /** Name */
+            name: string;
+            /** Semester */
+            semester: string;
+            /** Semester End */
+            semester_end: string | null;
+            /** Lecturer Name */
+            lecturer_name: string | null;
+            /** Students */
+            students: components["schemas"]["RosterStudentOut"][];
+        };
+        /** RosterStudentOut */
+        RosterStudentOut: {
+            /** Student Code */
+            student_code: string;
+            /** Full Name */
+            full_name: string;
+            /** Birth Date */
+            birth_date?: string | null;
+            /** Admin Class */
+            admin_class?: string | null;
+            /**
+             * Exists
+             * @default false
+             */
+            exists: boolean;
         };
         /** RoundConfirmIn */
         RoundConfirmIn: {
@@ -863,10 +973,7 @@ export interface components {
         UserOut: {
             /** Id */
             id: number;
-            /**
-             * Email
-             * Format: email
-             */
+            /** Email */
             email: string;
             /** Full Name */
             full_name: string;
@@ -1100,6 +1207,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ClassOut"][];
+                };
+            };
+        };
+    };
+    preview_roster_import_api_v1_classes_import_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_preview_roster_import_api_v1_classes_import_preview_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RosterPreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_class_roster_api_v1_classes_import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_import_class_roster_api_v1_classes_import_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RosterImportResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

@@ -19,9 +19,13 @@ def login(
     request: Request, db: DB, form: Annotated[OAuth2PasswordRequestForm, Depends()]
 ) -> TokenPair:
     rate_limit(request, "login", limit=10, window_seconds=60)
-    user = db.scalar(select(User).where(User.email == form.username.lower()))
+    username = form.username.strip()
+    if "@" in username:
+        user = db.scalar(select(User).where(User.email == username.lower()))
+    else:  # students may log in with their student code
+        user = db.scalar(select(User).join(Student).where(Student.student_code == username))
     if user is None or not user.is_active or not verify_password(form.password, user.password_hash):
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Sai email hoặc mật khẩu")
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Sai tài khoản hoặc mật khẩu")
     return TokenPair(
         access_token=create_token(user.id, user.role, "access"),
         refresh_token=create_token(user.id, user.role, "refresh"),

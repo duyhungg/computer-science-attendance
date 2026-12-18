@@ -206,3 +206,37 @@ class AppealOut(ORM):
     student_id: int
     reason: str
     status: str
+
+
+# ---- roster import
+class RosterStudentOut(BaseModel):
+    student_code: str
+    full_name: str
+    birth_date: str | None = None
+    admin_class: str | None = None
+    exists: bool = False
+
+
+class RosterPreview(BaseModel):
+    course_code: str
+    name: str
+    semester: str
+    semester_end: date | None
+    lecturer_name: str | None
+    students: list[RosterStudentOut]
+
+
+class ImportedAccountOut(BaseModel):
+    student_code: str
+    full_name: str
+    login: str
+    password: str | None
+
+
+class RosterImportResult(BaseModel):
+    class_: ClassOut = Field(alias="class")
+    created: int
+    existing: int
+    accounts: list[ImportedAccountOut]
+
+    model_config = ConfigDict(populate_by_name=True)

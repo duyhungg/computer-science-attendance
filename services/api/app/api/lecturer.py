@@ -1,8 +1,8 @@
 import io
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, File, Response, UploadFile
+from fastapi import APIRouter, File, Form, Response, UploadFile
 from fastapi.responses import StreamingResponse
 from sqlalchemy import func, select
 
@@ -22,6 +22,7 @@ from app.models import (
     RoundStatus,
     SessionPhoto,
     SessionStatus,
+    Student,
     SuggestionStatus,
 )
 from app.queue import enqueue
@@ -31,8 +32,12 @@ from app.schemas import (
     AttendanceRow,
     ClassOut,
     DetectionOut,
+    ImportedAccountOut,
     PhotoOut,
     RosterEntry,
+    RosterImportResult,
+    RosterPreview,
+    RosterStudentOut,
     RoundConfirmIn,
     RoundOut,
     RoundResult,
@@ -44,6 +49,12 @@ from app.schemas import (
 from app.services import attendance_service, recognition
 from app.services.access import class_for, round_for, session_for
 from app.services.audit import audit
+from app.services.roster_import import (
+    ParsedRoster,
+    RosterError,
+    import_roster,
+    parse_roster,
+)
 from app.services.uploads import read_image
 from app.storage import get_storage
 
@@ -72,6 +83,77 @@ def my_classes(db: DB, user: LecturerUser) -> list[Class]:
     if user.role != Role.ADMIN:
         q = q.where(Class.lecturer_id == user.id)
     return list(db.scalars(q))
+
+
+MAX_ROSTER_BYTES = 5 * 1024 * 1024
+
+
+async def _parse_upload(file: UploadFile) -> ParsedRoster:
+    data = await file.read(MAX_ROSTER_BYTES + 1)
+    if len(data) > MAX_ROSTER_BYTES:
+        raise bad_request("File quá lớn (tối đa 5 MB)")
+    try:
+        return parse_roster(data, file.filename or "")
+    except RosterError as exc:
+        raise bad_request(str(exc)) from exc
+
+
+@router.post("/classes/import/preview", response_model=RosterPreview)
+async def preview_roster_import(
+    file: Annotated[UploadFile, File()], db: DB, user: LecturerUser
+) -> RosterPreview:
+    roster = await _parse_upload(file)
+    codes = [s.student_code for s in roster.students]
+    existing = set(db.scalars(select(Student.student_code).where(Student.student_code.in_(codes))))
+    return RosterPreview(
+        course_code=roster.course_code,
+        name=roster.name,
+        semester=roster.semester,
+        semester_end=roster.semester_end,
+        lecturer_name=roster.lecturer_name,
+        students=[
+            RosterStudentOut(**s.__dict__, exists=s.student_code in existing)
+            for s in roster.students
+        ],
+    )
+
+
+@router.post("/classes/import", response_model=RosterImportResult, status_code=201)
+async def import_class_roster(
+    file: Annotated[UploadFile, File()],
+    course_code: Annotated[str, Form(min_length=1, max_length=50)],
+    name: Annotated[str, Form(min_length=1, max_length=255)],
+    semester: Annotated[str, Form(min_length=1, max_length=20)],
+    semester_end: Annotated[date, Form()],
+    db: DB,
+    user: LecturerUser,
+) -> RosterImportResult:
+    roster = await _parse_upload(file)
+    cls, accounts = import_roster(
+        db,
+        roster,
+        lecturer_id=user.id,
+        course_code=course_code.strip(),
+        name=name.strip(),
+        semester=semester.strip(),
+        semester_end=semester_end,
+    )
+    created = sum(1 for a in accounts if a.password)
+    audit(
+        db,
+        user.id,
+        "import",
+        "class",
+        cls.id,
+        after={"students": len(accounts), "created": created},
+    )
+    db.commit()
+    return RosterImportResult(
+        class_=ClassOut.model_validate(cls),
+        created=created,
+        existing=len(accounts) - created,
+        accounts=[ImportedAccountOut(**a.__dict__) for a in accounts],
+    )
 
 
 @router.get("/classes/{class_id}", response_model=ClassOut)

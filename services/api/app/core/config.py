@@ -38,6 +38,9 @@ class Settings(BaseSettings):
     retention_days_after_semester: int = 30
     cors_origins: str = "http://localhost:3000"
     consent_version: str = "2026-01"
+    # Imported students get the login email "<student_code>@<domain>"; they can also log in with
+    # the bare student code.
+    student_email_domain: str = "students.local"
 
 
 @lru_cache
