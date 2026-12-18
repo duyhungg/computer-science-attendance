@@ -5,7 +5,7 @@ set -euo pipefail
 
 SWAP_GB="${1:-4}"
 
-if ! swapon --show | grep -q /swapfile; then
+if [ -z "$(swapon --show --noheadings)" ]; then
   echo ">> Creating ${SWAP_GB} GB swap"
   fallocate -l "${SWAP_GB}G" /swapfile
   chmod 600 /swapfile

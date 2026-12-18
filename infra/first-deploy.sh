@@ -2,11 +2,16 @@
 # First deploy on a fresh Ubuntu VPS, in one command (run as root from the repo root):
 #   bash infra/first-deploy.sh            # no domain: site served over http://<server-ip>
 #   bash infra/first-deploy.sh example.com  # with a domain pointing at this server (auto HTTPS)
+#   HTTP_PORT=8110 bash infra/first-deploy.sh # server already uses 80/443: serve on http://<ip>:8110
 # Safe to re-run: it keeps an existing .env and an existing admin.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 DOMAIN_ARG="${1:-}"
+HTTP_PORT="${HTTP_PORT:-}"
+if [ -n "$HTTP_PORT" ] && ss -ltn | grep -qE ":($HTTP_PORT|$((HTTP_PORT + 1)))\b"; then
+  echo "Port $HTTP_PORT or $((HTTP_PORT + 1)) is already in use, pick another HTTP_PORT"; exit 1
+fi
 IP="$(curl -fsS https://api.ipify.org 2>/dev/null || hostname -I | awk '{print $1}')"
 
 echo "== 1/5 Swap + Docker"
@@ -14,18 +19,26 @@ bash infra/setup-vps.sh 4
 
 echo "== 2/5 .env"
 if [ ! -f .env ]; then
+  BINDS=""
   if [ -n "$DOMAIN_ARG" ]; then DOMAIN="$DOMAIN_ARG"; ORIGIN="https://$DOMAIN_ARG"
+  elif [ -n "$HTTP_PORT" ]; then
+    DOMAIN=":80"; ORIGIN="http://$IP:$HTTP_PORT"
+    BINDS="HTTP_BIND=$HTTP_PORT
+HTTPS_BIND=127.0.0.1:$((HTTP_PORT + 1))"
   else DOMAIN=":80"; ORIGIN="http://$IP"; fi
+  MEM_GB=$(awk '/MemTotal/ {print int($2/1024/1024)}' /proc/meminfo)
+  DET=960; [ "$MEM_GB" -ge 6 ] && DET=1280
   cat > .env <<EOF
 DOMAIN=$DOMAIN
 POSTGRES_PASSWORD=$(openssl rand -hex 24)
 JWT_SECRET=$(openssl rand -hex 32)
 FACE_ENGINE=insightface
-INSIGHTFACE_DET_SIZE=960
+INSIGHTFACE_DET_SIZE=$DET
 MATCH_THRESHOLD_HIGH=0.55
 MATCH_THRESHOLD_LOW=0.40
 RETENTION_DAYS_AFTER_SEMESTER=30
 CORS_ORIGINS=$ORIGIN
+$BINDS
 EOF
   chmod 600 .env
   echo "created .env (DOMAIN=$DOMAIN)"
@@ -58,6 +71,6 @@ REPO="$(pwd)"
 
 echo
 echo "================ DONE ================"
-if [ -n "$DOMAIN_ARG" ]; then echo "Open: https://$DOMAIN_ARG"; else echo "Open: http://$IP"; fi
+grep '^CORS_ORIGINS=' .env | sed 's/^CORS_ORIGINS=/Open: /'
 cat "$ADMIN_FILE"
 echo "(saved in $ADMIN_FILE)"

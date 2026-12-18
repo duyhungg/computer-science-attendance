@@ -74,7 +74,8 @@ services:
 
   caddy:
     image: caddy:2
-    ports: ["80:80", "443:443"]
+    # On a server that already runs a web server on 80/443, set HTTP_BIND / HTTPS_BIND in .env
+    ports: ["${HTTP_BIND:-80}:80", "${HTTPS_BIND:-443}:443"]
     environment:
       DOMAIN: ${DOMAIN:-localhost}
     volumes:
