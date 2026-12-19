@@ -1,6 +1,6 @@
 "use client";
 
-import type { TokenPair } from "./types";
+import type { GoogleSignInOut, TokenPair } from "./types";
 
 const BASE = "/api/v1";
 const ACCESS = "att_access";
@@ -133,17 +133,31 @@ export async function authProviders(): Promise<{ google_client_id?: string | nul
   return r.ok ? ((await r.json()) as { google_client_id?: string | null }) : {};
 }
 
-export async function loginWithGoogle(credential: string): Promise<void> {
-  const r = await fetch(`${BASE}/auth/google`, {
+/** A Google account with no account yet: ask for the student code, then call signupWithGoogle. */
+export type GoogleSignup = { credential: string; email: string; full_name: string };
+
+async function postPublic<T>(path: string, body: unknown): Promise<T> {
+  const r = await fetch(`${BASE}${path}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ credential }),
+    body: JSON.stringify(body),
   });
-  if (!r.ok) {
-    const data: unknown = await r.json().catch(() => null);
-    throw new ApiError(r.status, errorMessage(data, r.status));
-  }
-  saveTokens((await r.json()) as TokenPair);
+  const data: unknown = await r.json().catch(() => null);
+  if (!r.ok) throw new ApiError(r.status, errorMessage(data, r.status));
+  return data as T;
+}
+
+/** Signs in and returns null, or returns what the sign-up form needs (ADR 0005). */
+export async function loginWithGoogle(credential: string): Promise<GoogleSignup | null> {
+  const out = await postPublic<GoogleSignInOut>("/auth/google", { credential });
+  if (out.signup) return { credential, ...out.signup };
+  if (!out.access_token || !out.refresh_token) throw new ApiError(500, "Đăng nhập Google thất bại");
+  saveTokens({ access_token: out.access_token, refresh_token: out.refresh_token, token_type: out.token_type });
+  return null;
+}
+
+export async function signupWithGoogle(credential: string, student_code: string, full_name: string): Promise<void> {
+  saveTokens(await postPublic<TokenPair>("/auth/google/signup", { credential, student_code, full_name }));
 }
 
 export async function linkGoogle(credential: string): Promise<void> {

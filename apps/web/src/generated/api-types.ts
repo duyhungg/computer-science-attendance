@@ -50,8 +50,31 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Login Google */
+        /**
+         * Login Google
+         * @description Tokens, or `signup` when the Google account is new: then POST /auth/google/signup.
+         */
         post: operations["login_google_api_v1_auth_google_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/google/signup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Signup Google
+         * @description Create a student account for a new Google account (ADR 0005).
+         */
+        post: operations["signup_google_api_v1_auth_google_signup_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -292,7 +315,8 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** Update Class */
+        patch: operations["update_class_api_v1_classes__class_id__patch"];
         trace?: never;
     };
     "/api/v1/classes/{class_id}/roster": {
@@ -761,6 +785,111 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/students/me/open-classes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open Classes
+         * @description Classes taking join requests, searchable by name, course code or lecturer.
+         */
+        get: operations["open_classes_api_v1_students_me_open_classes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/students/me/open-classes/{class_id}/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Request Join */
+        post: operations["request_join_api_v1_students_me_open_classes__class_id__join_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/students/me/join-requests/{request_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Cancel Request */
+        delete: operations["cancel_request_api_v1_students_me_join_requests__request_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/classes/{class_id}/join-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Class Requests */
+        get: operations["class_requests_api_v1_classes__class_id__join_requests_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/join-requests/{request_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve */
+        post: operations["approve_api_v1_join_requests__request_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/join-requests/{request_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject */
+        post: operations["reject_api_v1_join_requests__request_id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/healthz": {
         parameters: {
             query?: never;
@@ -984,6 +1113,13 @@ export interface components {
             late_after_minutes: number;
             /** Detect Left Early */
             detect_left_early: boolean;
+            /** Allow Join Requests */
+            allow_join_requests: boolean;
+        };
+        /** ClassSettingsIn */
+        ClassSettingsIn: {
+            /** Allow Join Requests */
+            allow_join_requests?: boolean | null;
         };
         /** ClassStats */
         ClassStats: {
@@ -1059,6 +1195,41 @@ export interface components {
             /** Credential */
             credential: string;
         };
+        /**
+         * GoogleSignInOut
+         * @description Tokens when an account matched; otherwise `signup` and no tokens.
+         */
+        GoogleSignInOut: {
+            /** Access Token */
+            access_token?: string | null;
+            /** Refresh Token */
+            refresh_token?: string | null;
+            /**
+             * Token Type
+             * @default bearer
+             */
+            token_type: string;
+            signup?: components["schemas"]["GoogleSignupHint"] | null;
+        };
+        /**
+         * GoogleSignupHint
+         * @description No account matches this Google account yet: ask for the student code (ADR 0005).
+         */
+        GoogleSignupHint: {
+            /** Email */
+            email: string;
+            /** Full Name */
+            full_name: string;
+        };
+        /** GoogleSignupIn */
+        GoogleSignupIn: {
+            /** Credential */
+            credential: string;
+            /** Student Code */
+            student_code: string;
+            /** Full Name */
+            full_name: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -1077,6 +1248,42 @@ export interface components {
             /** Email */
             email?: string | null;
         };
+        /** JoinRequestIn */
+        JoinRequestIn: {
+            /** Message */
+            message?: string | null;
+        };
+        /** JoinRequestOut */
+        JoinRequestOut: {
+            /** Id */
+            id: number;
+            /** Class Id */
+            class_id: number;
+            /** Student Id */
+            student_id: number;
+            /** Student Code */
+            student_code: string;
+            /** Full Name */
+            full_name: string;
+            /** Email */
+            email: string;
+            /** Message */
+            message: string | null;
+            /** Status */
+            status: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Decided At */
+            decided_at: string | null;
+        };
+        /**
+         * JoinStatus
+         * @enum {string}
+         */
+        JoinStatus: "pending" | "approved" | "rejected";
         /**
          * LecturerClassCreate
          * @description A class a lecturer creates by hand (no roster file); they become its lecturer.
@@ -1241,6 +1448,31 @@ export interface components {
             session_id: number | null;
             /** Session Status */
             session_status: string | null;
+        };
+        /**
+         * OpenClassOut
+         * @description A class students may ask to join (ADR 0005): no roster, nothing about classmates.
+         */
+        OpenClassOut: {
+            /** Id */
+            id: number;
+            /** Course Code */
+            course_code: string;
+            /** Name */
+            name: string;
+            /** Semester */
+            semester: string;
+            /**
+             * Semester End
+             * Format: date
+             */
+            semester_end: string;
+            /** Lecturer Name */
+            lecturer_name: string;
+            /** My State */
+            my_state: string | null;
+            /** Request Id */
+            request_id: number | null;
         };
         /** PhotoOut */
         PhotoOut: {
@@ -1694,6 +1926,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    "application/json": components["schemas"]["GoogleSignInOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    signup_google_api_v1_auth_google_signup_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoogleSignupIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
                     "application/json": components["schemas"]["TokenPair"];
                 };
             };
@@ -2129,6 +2394,41 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_class_api_v1_classes__class_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                class_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClassSettingsIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -3095,6 +3395,198 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppealOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_classes_api_v1_students_me_open_classes_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenClassOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    request_join_api_v1_students_me_open_classes__class_id__join_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                class_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JoinRequestIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: number;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_request_api_v1_students_me_join_requests__request_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    class_requests_api_v1_classes__class_id__join_requests_get: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["JoinStatus"] | null;
+            };
+            header?: never;
+            path: {
+                class_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JoinRequestOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_api_v1_join_requests__request_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JoinRequestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reject_api_v1_join_requests__request_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JoinRequestOut"];
                 };
             };
             /** @description Validation Error */

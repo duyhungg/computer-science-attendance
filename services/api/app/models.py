@@ -102,6 +102,10 @@ class Class(Base):
     lecturer_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     late_after_minutes: Mapped[int] = mapped_column(Integer, default=10)
     detect_left_early: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Listed for students to ask to join; the lecturer approves each request (ADR 0005).
+    allow_join_requests: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default="false"
+    )
 
 
 class Enrollment(Base):
@@ -317,6 +321,29 @@ class EnrollmentJob(Base):
     storage_keys: Mapped[list[str]] = mapped_column(JSON, default=list)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class JoinStatus(StrEnum):
+    PENDING = "pending"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+
+
+class JoinRequest(Base):
+    """A student asking to join a class; becomes an enrollment once the lecturer approves."""
+
+    __tablename__ = "join_requests"
+    __table_args__ = (UniqueConstraint("class_id", "student_id"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    class_id: Mapped[int] = mapped_column(ForeignKey("classes.id", ondelete="CASCADE"), index=True)
+    student_id: Mapped[int] = mapped_column(
+        ForeignKey("students.id", ondelete="CASCADE"), index=True
+    )
+    status: Mapped[str] = mapped_column(String(20), default=JoinStatus.PENDING)
+    message: Mapped[str | None] = mapped_column(String(300))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    decided_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
 
 
 class Appeal(Base):

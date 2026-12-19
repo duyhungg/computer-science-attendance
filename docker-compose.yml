@@ -26,6 +26,7 @@ x-api-env: &api-env
   # Sign in with Google: empty client id = button hidden.
   GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
   GOOGLE_STUDENT_DOMAINS: ${GOOGLE_STUDENT_DOMAINS:-}
+  GOOGLE_SELF_SIGNUP: ${GOOGLE_SELF_SIGNUP:-true}
 
 services:
   postgres:

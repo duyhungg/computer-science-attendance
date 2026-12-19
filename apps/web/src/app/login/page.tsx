@@ -7,10 +7,11 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ErrorAlert } from "@/components/app";
 import { GoogleButton } from "@/components/GoogleButton";
+import { GoogleSignupDialog } from "@/components/GoogleSignupDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { authProviders, login, loginWithGoogle } from "@/lib/api";
+import { type GoogleSignup, authProviders, login, loginWithGoogle } from "@/lib/api";
 
 gsap.registerPlugin(useGSAP);
 
@@ -94,6 +95,7 @@ export default function LoginPage() {
   );
 
   const [googleClientId, setGoogleClientId] = useState<string | null>(null);
+  const [signup, setSignup] = useState<GoogleSignup | null>(null);
   useEffect(() => {
     authProviders()
       .then((p) => setGoogleClientId(p.google_client_id ?? null))
@@ -109,8 +111,9 @@ export default function LoginPage() {
       setBusy(true);
       setError(null);
       try {
-        await loginWithGoogle(credential);
-        router.push("/");
+        const needs = await loginWithGoogle(credential);
+        if (needs) setSignup(needs);
+        else router.push("/");
       } catch (err) {
         setError(err instanceof Error ? err.message : "Đăng nhập Google thất bại");
         shake();
@@ -214,12 +217,13 @@ export default function LoginPage() {
               </div>
               <GoogleButton clientId={googleClientId} onCredential={onGoogle} />
               <p className="text-center text-xs text-muted-foreground">
-                Dùng email trường, hoặc Gmail đã liên kết trong trang tài khoản.
+                Dùng email trường hoặc Gmail bất kỳ. Lần đầu dùng Gmail mới, bạn sẽ được tạo tài khoản sinh viên.
               </p>
             </>
           )}
         </form>
       </section>
+      <GoogleSignupDialog signup={signup} onClose={() => setSignup(null)} onDone={() => router.push("/")} />
     </main>
   );
 }

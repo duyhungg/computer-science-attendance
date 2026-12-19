@@ -15,6 +15,9 @@ from app.schemas import (
     AuthProvidersOut,
     ChangePasswordIn,
     GoogleCredentialIn,
+    GoogleSignInOut,
+    GoogleSignupHint,
+    GoogleSignupIn,
     MeOut,
     RefreshIn,
     TokenPair,
@@ -66,10 +69,25 @@ def _google_identity(credential: str) -> google_auth.GoogleIdentity:
         ) from exc
 
 
-@router.post("/google", response_model=TokenPair)
-def login_google(body: GoogleCredentialIn, request: Request, db: DB) -> TokenPair:
+@router.post("/google", response_model=GoogleSignInOut)
+def login_google(body: GoogleCredentialIn, request: Request, db: DB) -> GoogleSignInOut:
+    """Tokens, or `signup` when the Google account is new: then POST /auth/google/signup."""
     ratelimit.check("login-ip", ratelimit.client_ip(request), get_settings().rate_login_per_ip)
-    user = google_auth.sign_in(db, _google_identity(body.credential))
+    ident = _google_identity(body.credential)
+    user = google_auth.sign_in(db, ident)
+    db.commit()
+    if user is None:
+        return GoogleSignInOut(signup=GoogleSignupHint(email=ident.email, full_name=ident.name))
+    return GoogleSignInOut(**_tokens(user).model_dump())
+
+
+@router.post("/google/signup", response_model=TokenPair, status_code=201)
+def signup_google(body: GoogleSignupIn, request: Request, db: DB) -> TokenPair:
+    """Create a student account for a new Google account (ADR 0005)."""
+    ratelimit.check("login-ip", ratelimit.client_ip(request), get_settings().rate_login_per_ip)
+    user = google_auth.sign_up(
+        db, _google_identity(body.credential), body.student_code, body.full_name
+    )
     db.commit()
     return _tokens(user)
 

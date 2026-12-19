@@ -38,6 +38,27 @@ class GoogleCredentialIn(BaseModel):
     credential: str = Field(min_length=20, max_length=4096)
 
 
+class GoogleSignupHint(BaseModel):
+    """No account matches this Google account yet: ask for the student code (ADR 0005)."""
+
+    email: str
+    full_name: str
+
+
+class GoogleSignInOut(BaseModel):
+    """Tokens when an account matched; otherwise `signup` and no tokens."""
+
+    access_token: str | None = None
+    refresh_token: str | None = None
+    token_type: str = "bearer"
+    signup: GoogleSignupHint | None = None
+
+
+class GoogleSignupIn(GoogleCredentialIn):
+    student_code: str = Field(min_length=3, max_length=50, pattern=r"^[A-Za-z0-9._-]+$")
+    full_name: str = Field(min_length=2, max_length=255)
+
+
 class AuthProvidersOut(BaseModel):
     google_client_id: str | None = None
 
@@ -86,6 +107,11 @@ class ClassOut(ORM):
     lecturer_id: int
     late_after_minutes: int
     detect_left_early: bool
+    allow_join_requests: bool
+
+
+class ClassSettingsIn(BaseModel):
+    allow_join_requests: bool | None = None
 
 
 class EnrollmentIn(BaseModel):
@@ -413,3 +439,33 @@ class MyMeetingOut(BaseModel):
     session_status: str | None
     my_status: str | None  # present | late | absent | excused | left_early, once recorded
     check_in_at: datetime | None
+
+
+class OpenClassOut(BaseModel):
+    """A class students may ask to join (ADR 0005): no roster, nothing about classmates."""
+
+    id: int
+    course_code: str
+    name: str
+    semester: str
+    semester_end: date
+    lecturer_name: str
+    my_state: str | None  # enrolled | pending | rejected
+    request_id: int | None
+
+
+class JoinRequestIn(BaseModel):
+    message: str | None = Field(default=None, max_length=300)
+
+
+class JoinRequestOut(BaseModel):
+    id: int
+    class_id: int
+    student_id: int
+    student_code: str
+    full_name: str
+    email: str  # lets the lecturer check who signed up with a personal Gmail
+    message: str | None
+    status: str
+    created_at: datetime
+    decided_at: datetime | None

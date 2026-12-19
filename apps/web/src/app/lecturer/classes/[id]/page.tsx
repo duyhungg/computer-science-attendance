@@ -10,13 +10,15 @@ import {
   PlayIcon,
   ScanFaceIcon,
   SearchIcon,
+  UserPlusIcon,
   UsersIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { AddStudentDialog } from "@/components/AddStudentDialog";
+import { JoinRequestsTab } from "@/components/join";
 import { MissingFaceAlert } from "@/components/MissingFaceAlert";
 import { ScheduleTab, startMeeting } from "@/components/schedule";
 import { EmptyState, ErrorAlert, PageHeader, StatTile } from "@/components/app";
@@ -34,7 +36,7 @@ import { api, downloadFile } from "@/lib/api";
 import { STATUS_ORDER, attendanceRate, formatTime } from "@/lib/labels";
 import type { ClassOut, ClassStats, Occurrence, RosterEntry, SessionOut } from "@/lib/types";
 
-const TABS = ["overview", "sessions", "students", "schedule"];
+const TABS = ["overview", "sessions", "students", "schedule", "requests"];
 
 function ClassDetail({ classId, initialTab }: { classId: string; initialTab: string }) {
   const router = useRouter();
@@ -45,6 +47,20 @@ function ClassDetail({ classId, initialTab }: { classId: string; initialTab: str
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [opening, setOpening] = useState(false);
+  const [pendingJoins, setPendingJoins] = useState<number | null>(null);
+  const reloadRoster = useCallback(
+    () =>
+      void api<RosterEntry[]>(`/classes/${classId}/roster`)
+        .then(setRoster)
+        .catch((e: Error) => setError(e.message)),
+    [classId],
+  );
+
+  useEffect(() => {
+    api<{ id: number }[]>(`/classes/${classId}/join-requests?status=pending`)
+      .then((r) => setPendingJoins(r.length))
+      .catch(() => setPendingJoins(null));
+  }, [classId]);
 
   useEffect(() => {
     Promise.all([
@@ -179,6 +195,10 @@ function ClassDetail({ classId, initialTab }: { classId: string; initialTab: str
           <TabsTrigger value="schedule">
             <CalendarClockIcon /> Lịch học
           </TabsTrigger>
+          <TabsTrigger value="requests">
+            <UserPlusIcon /> Yêu cầu tham gia
+            {!!pendingJoins && <Badge className="ml-1 h-5 px-1.5">{pendingJoins}</Badge>}
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="overview" className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
@@ -260,14 +280,7 @@ function ClassDetail({ classId, initialTab }: { classId: string; initialTab: str
                 <SearchIcon className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input placeholder="Tìm theo mã hoặc tên" className="pl-9" value={query} onChange={(e) => setQuery(e.target.value)} />
               </div>
-              <AddStudentDialog
-                classId={classId}
-                onAdded={() =>
-                  void api<RosterEntry[]>(`/classes/${classId}/roster`)
-                    .then(setRoster)
-                    .catch((e: Error) => setError(e.message))
-                }
-              />
+              <AddStudentDialog classId={classId} onAdded={reloadRoster} />
             </CardHeader>
             <CardContent className="px-2 sm:px-5">
               <Table>
@@ -309,6 +322,9 @@ function ClassDetail({ classId, initialTab }: { classId: string; initialTab: str
         </TabsContent>
         <TabsContent value="schedule">
           <ScheduleTab classId={classId} />
+        </TabsContent>
+        <TabsContent value="requests">
+          <JoinRequestsTab cls={cls} onClassChange={setCls} onApproved={reloadRoster} onPendingCount={setPendingJoins} />
         </TabsContent>
       </Tabs>
     </>

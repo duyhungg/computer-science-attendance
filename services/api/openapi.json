@@ -74,6 +74,7 @@
      "auth"
     ],
     "summary": "Login Google",
+    "description": "Tokens, or `signup` when the Google account is new: then POST /auth/google/signup.",
     "operationId": "login_google_api_v1_auth_google_post",
     "requestBody": {
      "content": {
@@ -87,6 +88,48 @@
     },
     "responses": {
      "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/GoogleSignInOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/auth/google/signup": {
+   "post": {
+    "tags": [
+     "auth"
+    ],
+    "summary": "Signup Google",
+    "description": "Create a student account for a new Google account (ADR 0005).",
+    "operationId": "signup_google_api_v1_auth_google_signup_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/GoogleSignupIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
       "description": "Successful Response",
       "content": {
        "application/json": {
@@ -727,6 +770,61 @@
       }
      }
     ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ClassOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "patch": {
+    "tags": [
+     "join"
+    ],
+    "summary": "Update Class",
+    "operationId": "update_class_api_v1_classes__class_id__patch",
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "class_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Class Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ClassSettingsIn"
+       }
+      }
+     }
+    },
     "responses": {
      "200": {
       "description": "Successful Response",
@@ -2288,6 +2386,328 @@
     }
    }
   },
+  "/api/v1/students/me/open-classes": {
+   "get": {
+    "tags": [
+     "join"
+    ],
+    "summary": "Open Classes",
+    "description": "Classes taking join requests, searchable by name, course code or lecturer.",
+    "operationId": "open_classes_api_v1_students_me_open_classes_get",
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 100
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Q"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/OpenClassOut"
+         },
+         "title": "Response Open Classes Api V1 Students Me Open Classes Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/students/me/open-classes/{class_id}/join": {
+   "post": {
+    "tags": [
+     "join"
+    ],
+    "summary": "Request Join",
+    "operationId": "request_join_api_v1_students_me_open_classes__class_id__join_post",
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "class_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Class Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/JoinRequestIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": {
+          "type": "integer"
+         },
+         "title": "Response Request Join Api V1 Students Me Open Classes  Class Id  Join Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/students/me/join-requests/{request_id}": {
+   "delete": {
+    "tags": [
+     "join"
+    ],
+    "summary": "Cancel Request",
+    "operationId": "cancel_request_api_v1_students_me_join_requests__request_id__delete",
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "request_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Request Id"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/classes/{class_id}/join-requests": {
+   "get": {
+    "tags": [
+     "join"
+    ],
+    "summary": "Class Requests",
+    "operationId": "class_requests_api_v1_classes__class_id__join_requests_get",
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "class_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Class Id"
+      }
+     },
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "$ref": "#/components/schemas/JoinStatus"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Status"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/JoinRequestOut"
+         },
+         "title": "Response Class Requests Api V1 Classes  Class Id  Join Requests Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/join-requests/{request_id}/approve": {
+   "post": {
+    "tags": [
+     "join"
+    ],
+    "summary": "Approve",
+    "operationId": "approve_api_v1_join_requests__request_id__approve_post",
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "request_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Request Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JoinRequestOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/join-requests/{request_id}/reject": {
+   "post": {
+    "tags": [
+     "join"
+    ],
+    "summary": "Reject",
+    "operationId": "reject_api_v1_join_requests__request_id__reject_post",
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "request_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Request Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JoinRequestOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/healthz": {
    "get": {
     "tags": [
@@ -2848,6 +3268,10 @@
      "detect_left_early": {
       "type": "boolean",
       "title": "Detect Left Early"
+     },
+     "allow_join_requests": {
+      "type": "boolean",
+      "title": "Allow Join Requests"
      }
     },
     "type": "object",
@@ -2859,9 +3283,27 @@
      "semester_end",
      "lecturer_id",
      "late_after_minutes",
-     "detect_left_early"
+     "detect_left_early",
+     "allow_join_requests"
     ],
     "title": "ClassOut"
+   },
+   "ClassSettingsIn": {
+    "properties": {
+     "allow_join_requests": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Allow Join Requests"
+     }
+    },
+    "type": "object",
+    "title": "ClassSettingsIn"
    },
    "ClassStats": {
     "properties": {
@@ -3091,6 +3533,99 @@
     ],
     "title": "GoogleCredentialIn"
    },
+   "GoogleSignInOut": {
+    "properties": {
+     "access_token": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Access Token"
+     },
+     "refresh_token": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Refresh Token"
+     },
+     "token_type": {
+      "type": "string",
+      "title": "Token Type",
+      "default": "bearer"
+     },
+     "signup": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/GoogleSignupHint"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "title": "GoogleSignInOut",
+    "description": "Tokens when an account matched; otherwise `signup` and no tokens."
+   },
+   "GoogleSignupHint": {
+    "properties": {
+     "email": {
+      "type": "string",
+      "title": "Email"
+     },
+     "full_name": {
+      "type": "string",
+      "title": "Full Name"
+     }
+    },
+    "type": "object",
+    "required": [
+     "email",
+     "full_name"
+    ],
+    "title": "GoogleSignupHint",
+    "description": "No account matches this Google account yet: ask for the student code (ADR 0005)."
+   },
+   "GoogleSignupIn": {
+    "properties": {
+     "credential": {
+      "type": "string",
+      "maxLength": 4096,
+      "minLength": 20,
+      "title": "Credential"
+     },
+     "student_code": {
+      "type": "string",
+      "maxLength": 50,
+      "minLength": 3,
+      "pattern": "^[A-Za-z0-9._-]+$",
+      "title": "Student Code"
+     },
+     "full_name": {
+      "type": "string",
+      "maxLength": 255,
+      "minLength": 2,
+      "title": "Full Name"
+     }
+    },
+    "type": "object",
+    "required": [
+     "credential",
+     "student_code",
+     "full_name"
+    ],
+    "title": "GoogleSignupIn"
+   },
    "HTTPValidationError": {
     "properties": {
      "detail": {
@@ -3149,6 +3684,107 @@
      "password"
     ],
     "title": "ImportedAccountOut"
+   },
+   "JoinRequestIn": {
+    "properties": {
+     "message": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 300
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Message"
+     }
+    },
+    "type": "object",
+    "title": "JoinRequestIn"
+   },
+   "JoinRequestOut": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "class_id": {
+      "type": "integer",
+      "title": "Class Id"
+     },
+     "student_id": {
+      "type": "integer",
+      "title": "Student Id"
+     },
+     "student_code": {
+      "type": "string",
+      "title": "Student Code"
+     },
+     "full_name": {
+      "type": "string",
+      "title": "Full Name"
+     },
+     "email": {
+      "type": "string",
+      "title": "Email"
+     },
+     "message": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Message"
+     },
+     "status": {
+      "type": "string",
+      "title": "Status"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "decided_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Decided At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "class_id",
+     "student_id",
+     "student_code",
+     "full_name",
+     "email",
+     "message",
+     "status",
+     "created_at",
+     "decided_at"
+    ],
+    "title": "JoinRequestOut"
+   },
+   "JoinStatus": {
+    "type": "string",
+    "enum": [
+     "pending",
+     "approved",
+     "rejected"
+    ],
+    "title": "JoinStatus"
    },
    "LecturerClassCreate": {
     "properties": {
@@ -3598,6 +4234,70 @@
      "session_status"
     ],
     "title": "OccurrenceOut"
+   },
+   "OpenClassOut": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "course_code": {
+      "type": "string",
+      "title": "Course Code"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "semester": {
+      "type": "string",
+      "title": "Semester"
+     },
+     "semester_end": {
+      "type": "string",
+      "format": "date",
+      "title": "Semester End"
+     },
+     "lecturer_name": {
+      "type": "string",
+      "title": "Lecturer Name"
+     },
+     "my_state": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "My State"
+     },
+     "request_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Request Id"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "course_code",
+     "name",
+     "semester",
+     "semester_end",
+     "lecturer_name",
+     "my_state",
+     "request_id"
+    ],
+    "title": "OpenClassOut",
+    "description": "A class students may ask to join (ADR 0005): no roster, nothing about classmates."
    },
    "PhotoOut": {
     "properties": {

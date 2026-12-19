@@ -53,6 +53,9 @@ class Settings(BaseSettings):
     # Google Workspace domains of the school, comma separated (e.g. "st.truong.edu.vn"):
     # <student_code>@<domain> signs in as that student without linking first.
     google_student_domains: str = ""
+    # A Google account with no match signs up as a new student (ADR 0005). Lecturers are still
+    # created by an admin. Off = only existing accounts can sign in with Google.
+    google_self_signup: bool = True
 
     # Times are stored in UTC and shown (reports, UI) in this zone.
     display_timezone: str = "Asia/Ho_Chi_Minh"

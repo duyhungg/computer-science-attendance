@@ -7,6 +7,7 @@ File này là luật chung cho mọi người và mọi AI coding assistant (Cla
 - Giảng viên chụp/tải ảnh lớp lên web, hệ thống nhận diện khuôn mặt và **đề xuất** danh sách có mặt; giảng viên xác nhận rồi chốt.
 - Một **buổi học (session)** có thể có **nhiều lượt điểm danh (round)** để ghi nhận sinh viên đi trễ.
 - Vai trò: `admin`, `lecturer`, `student`.
+- Gmail chưa có tài khoản được tự tạo tài khoản **sinh viên** (hỏi MSSV, không lấy MSSV đã có chủ); sinh viên xin tham gia lớp đang mở nhận yêu cầu và chỉ vào lớp khi giảng viên duyệt (ADR 0005).
 
 ## 2. Cấu trúc repo
 

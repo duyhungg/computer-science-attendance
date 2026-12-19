@@ -19,6 +19,7 @@ import { toast } from "sonner";
 import { EmptyState, ErrorAlert, PageHeader, StatTile, StatusBadge } from "@/components/app";
 import { CameraButton } from "@/components/CameraCapture";
 import { StatusBar } from "@/components/charts";
+import { JoinClassCard } from "@/components/join";
 import { StudentTimetable } from "@/components/StudentTimetable";
 import { Shell } from "@/components/Shell";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -270,6 +271,8 @@ function StudentHome({ me }: { me: Me }) {
           })
         }
       />
+
+      <JoinClassCard />
 
       <div className="grid gap-4 lg:grid-cols-[1fr_1.2fr]">
         <Card>
