@@ -1,9 +1,10 @@
 "use client";
 
-import { CameraIcon, CheckCheckIcon, CheckIcon, ImageUpIcon, Loader2Icon, SearchIcon, SparklesIcon } from "lucide-react";
+import { CheckCheckIcon, CheckIcon, ImageUpIcon, Loader2Icon, SearchIcon, SparklesIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ErrorAlert } from "@/components/app";
+import { CameraButton } from "@/components/CameraCapture";
 import { PhotoWithBoxes } from "@/components/PhotoWithBoxes";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -136,6 +137,17 @@ export function RoundPanel({
       </div>
 
       {canUpload && (
+        <div className="space-y-2">
+        <CameraButton
+          facing="environment"
+          max={10}
+          disabled={!!uploading}
+          onCapture={(files) => void upload(files)}
+          title={`Chụp ảnh lớp · Lượt ${result.round.round_no}`}
+          hint="Đứng ở đầu lớp, chụp mỗi ảnh một khu vực. Chụp xong bấm Xong để tải lên."
+          label="Mở camera chụp ảnh lớp"
+          className="h-12 w-full text-base"
+        />
         <label
           onDragOver={(e) => {
             e.preventDefault();
@@ -154,19 +166,18 @@ export function RoundPanel({
           )}
         >
           <span className="grid size-12 place-items-center rounded-full bg-accent text-accent-foreground">
-            {uploading ? <Loader2Icon className="size-6 animate-spin" /> : <CameraIcon className="size-6" />}
+            {uploading ? <Loader2Icon className="size-6 animate-spin" /> : <ImageUpIcon className="size-6" />}
           </span>
           <span className="font-medium">
-            {uploading ? `Đang tải ảnh ${uploading.done}/${uploading.total}…` : "Chụp hoặc chọn ảnh lớp"}
+            {uploading ? `Đang tải ảnh ${uploading.done}/${uploading.total}…` : "Hoặc chọn ảnh có sẵn"}
           </span>
           <span className="max-w-sm text-xs text-muted-foreground">
-            Có thể chọn nhiều ảnh, mỗi ảnh một khu vực của lớp. Một sinh viên xuất hiện ở nhiều ảnh chỉ được tính một lần.
+            Từ thư viện ảnh hoặc kéo thả vào đây. Có thể chọn nhiều ảnh, mỗi ảnh một khu vực của lớp. Một sinh viên xuất hiện ở nhiều ảnh chỉ được tính một lần.
           </span>
           {uploading && <Progress value={(uploading.done / uploading.total) * 100} className="mt-2 max-w-xs" />}
           <input
             type="file"
             accept="image/*,.heic,.heif"
-            capture="environment"
             multiple
             className="sr-only"
             disabled={!!uploading}
@@ -176,6 +187,7 @@ export function RoundPanel({
             }}
           />
         </label>
+        </div>
       )}
       <ErrorAlert error={error} />
 

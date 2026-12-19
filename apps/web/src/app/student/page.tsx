@@ -17,6 +17,7 @@ import {
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { EmptyState, ErrorAlert, PageHeader, StatTile, StatusBadge } from "@/components/app";
+import { CameraButton } from "@/components/CameraCapture";
 import { StatusBar } from "@/components/charts";
 import { Shell } from "@/components/Shell";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -55,6 +56,16 @@ function SelfiePicker({ files, setFiles }: { files: File[]; setFiles: (f: File[]
   const previews = useMemo(() => files.map((f) => URL.createObjectURL(f)), [files]);
   useEffect(() => () => previews.forEach((u) => URL.revokeObjectURL(u)), [previews]);
   return (
+    <div className="space-y-2">
+    <CameraButton
+      facing="user"
+      max={MAX_PHOTOS - files.length}
+      onCapture={(shot) => setFiles([...files, ...shot].slice(0, MAX_PHOTOS))}
+      title="Chụp ảnh khuôn mặt"
+      hint={`Chụp ${MIN_PHOTOS}–${MAX_PHOTOS} ảnh, mỗi ảnh một tư thế: ${POSES.join(", ").toLowerCase()}. Đủ sáng, không đeo khẩu trang hay kính râm.`}
+      label={files.length ? "Chụp thêm bằng camera" : "Mở camera chụp selfie"}
+      className="w-full"
+    />
     <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
       {Array.from({ length: MAX_PHOTOS }, (_, i) => {
         const url = previews[i];
@@ -86,7 +97,6 @@ function SelfiePicker({ files, setFiles }: { files: File[]; setFiles: (f: File[]
             <input
               type="file"
               accept="image/*,.heic,.heif"
-              capture="user"
               multiple
               className="sr-only"
               onChange={(e) => {
@@ -97,6 +107,8 @@ function SelfiePicker({ files, setFiles }: { files: File[]; setFiles: (f: File[]
           </label>
         );
       })}
+    </div>
+    <p className="text-xs text-muted-foreground">Hoặc bấm vào ô trống để chọn ảnh có sẵn.</p>
     </div>
   );
 }
