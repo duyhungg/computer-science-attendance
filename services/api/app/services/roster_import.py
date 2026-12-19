@@ -166,7 +166,7 @@ def parse_roster(data: bytes, filename: str) -> ParsedRoster:
     return out
 
 
-def _password() -> str:
+def generate_password() -> str:
     alphabet = string.ascii_letters + string.digits
     return "".join(secrets.choice(alphabet) for _ in range(10))
 
@@ -212,7 +212,7 @@ def import_roster(
         student = existing.get(s.student_code)
         password = None
         if student is None:
-            password = _password()
+            password = generate_password()
             user = User(
                 email=f"{s.student_code.lower()}@{domain}",
                 password_hash=hash_password(password),
@@ -264,7 +264,7 @@ def add_student(
         login_email = email or f"{code.lower()}@{get_settings().student_email_domain}"
         if db.scalar(select(User.id).where(User.email == login_email)) is not None:
             raise AddStudentError("Email này đã thuộc về một tài khoản khác")
-        password = _password()
+        password = generate_password()
         user = User(
             email=login_email,
             password_hash=hash_password(password),

@@ -16,7 +16,7 @@ export default function Home() {
     api<Me>("/auth/me")
       .then((me) => {
         if (me.must_change_password) router.replace("/account/password");
-        else router.replace(me.role === "student" ? "/student" : "/lecturer");
+        else router.replace(me.role === "student" ? "/student" : me.role === "admin" ? "/admin" : "/lecturer");
       })
       .catch(() => router.replace("/login"));
   }, [router]);

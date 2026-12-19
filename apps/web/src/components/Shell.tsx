@@ -1,6 +1,15 @@
 "use client";
 
-import { ChevronDownIcon, GraduationCapIcon, KeyRoundIcon, LayoutDashboardIcon, LogOutIcon, ScanFaceIcon, UploadIcon } from "lucide-react";
+import {
+  ChevronDownIcon,
+  GraduationCapIcon,
+  KeyRoundIcon,
+  LayoutDashboardIcon,
+  LogOutIcon,
+  ScanFaceIcon,
+  ShieldIcon,
+  UploadIcon,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
@@ -29,6 +38,7 @@ const NAV = {
   ],
   student: [{ href: "/student", label: "Của tôi", icon: GraduationCapIcon }],
 };
+const ADMIN_NAV = { href: "/admin", label: "Quản trị", icon: ShieldIcon };
 
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/);
@@ -40,7 +50,7 @@ export function Shell({
   role,
 }: {
   children: (me: Me) => ReactNode;
-  role: "lecturer" | "student" | "any";
+  role: "admin" | "lecturer" | "student" | "any";
 }) {
   const { me, loading } = useMe();
   const router = useRouter();
@@ -60,12 +70,13 @@ export function Shell({
       </div>
     );
   }
-  const allowed = role === "any" ? [me.role] : role === "lecturer" ? ["lecturer", "admin"] : ["student"];
+  const allowed =
+    role === "any" ? [me.role] : role === "lecturer" ? ["lecturer", "admin"] : role === "admin" ? ["admin"] : ["student"];
   if (!allowed.includes(me.role)) {
     return <p className="p-6 text-sm">Trang này không dành cho tài khoản của bạn.</p>;
   }
-  const home = me.role === "student" ? "/student" : "/lecturer";
-  const nav = me.role === "student" ? NAV.student : NAV.lecturer;
+  const home = me.role === "student" ? "/student" : me.role === "admin" ? "/admin" : "/lecturer";
+  const nav = me.role === "student" ? NAV.student : me.role === "admin" ? [ADMIN_NAV, ...NAV.lecturer] : NAV.lecturer;
 
   return (
     <div className="min-h-dvh">

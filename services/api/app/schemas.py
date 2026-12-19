@@ -1,4 +1,5 @@
 from datetime import date, datetime, time
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
@@ -75,6 +76,8 @@ class UserCreate(BaseModel):
     full_name: str
     role: str = Field(pattern="^(admin|lecturer|student)$")
     student_code: str | None = None
+    # Accounts the admin hands out with a temporary password: the user picks their own first.
+    must_change_password: bool = False
 
 
 class ClassCreate(BaseModel):
@@ -498,3 +501,64 @@ class JoinRequestOut(BaseModel):
     status: str
     created_at: datetime
     decided_at: datetime | None
+
+
+# ---- admin
+class AdminUserOut(BaseModel):
+    id: int
+    email: str
+    full_name: str
+    role: str
+    is_active: bool
+    student_code: str | None
+    google_linked: bool
+    must_change_password: bool
+    created_at: datetime
+
+
+class AdminUserPage(BaseModel):
+    items: list[AdminUserOut]
+    total: int
+
+
+class AdminUserUpdate(BaseModel):
+    full_name: str | None = Field(default=None, min_length=2, max_length=255)
+    is_active: bool | None = None
+
+
+class TemporaryPasswordOut(BaseModel):
+    """Shown once to the admin; the user must change it at the next sign-in."""
+
+    password: str
+
+
+class AdminClassOut(BaseModel):
+    id: int
+    course_code: str
+    name: str
+    semester: str
+    semester_end: date
+    lecturer_id: int
+    lecturer_name: str
+    students: int
+
+
+class AdminClassUpdate(BaseModel):
+    lecturer_id: int
+
+
+class AuditLogOut(BaseModel):
+    id: int
+    at: datetime
+    actor_id: int | None
+    actor_name: str | None
+    action: str
+    entity: str
+    entity_id: str
+    before: dict[str, Any] | None
+    after: dict[str, Any] | None
+
+
+class AuditLogPage(BaseModel):
+    items: list[AuditLogOut]
+    next_before_id: int | None  # pass as before_id for the next (older) page
