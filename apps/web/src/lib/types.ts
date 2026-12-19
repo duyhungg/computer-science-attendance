@@ -15,6 +15,7 @@ export type TokenPair = S["TokenPair"];
 export type RosterPreview = S["RosterPreview"];
 export type RosterImportResult = S["RosterImportResult"];
 export type ImportedAccount = S["ImportedAccountOut"];
+export type AddStudentsResult = S["AddStudentsResult"];
 export type ClassStats = S["ClassStats"];
 export type StatusCounts = S["StatusCounts"];
 export type SessionStat = S["SessionStat"];

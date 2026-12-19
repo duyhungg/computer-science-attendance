@@ -193,7 +193,31 @@ export interface paths {
         /** My Classes */
         get: operations["my_classes_api_v1_classes_get"];
         put?: never;
-        post?: never;
+        /**
+         * Create Class
+         * @description Create a class by hand; students are then added one by one or pasted as a list.
+         */
+        post: operations["create_class_api_v1_classes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/classes/{class_id}/students/bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Class Students
+         * @description Add a pasted list; a bad row is reported and skipped, the others still go in.
+         */
+        post: operations["add_class_students_api_v1_classes__class_id__students_bulk_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -635,6 +659,25 @@ export interface components {
             /** Email */
             email?: string | null;
         };
+        /** AddStudentRowError */
+        AddStudentRowError: {
+            /** Student Code */
+            student_code: string;
+            /** Message */
+            message: string;
+        };
+        /** AddStudentsIn */
+        AddStudentsIn: {
+            /** Students */
+            students: components["schemas"]["AddStudentIn"][];
+        };
+        /** AddStudentsResult */
+        AddStudentsResult: {
+            /** Added */
+            added: components["schemas"]["ImportedAccountOut"][];
+            /** Errors */
+            errors: components["schemas"]["AddStudentRowError"][];
+        };
         /** AppealIn */
         AppealIn: {
             /** Reason */
@@ -901,6 +944,33 @@ export interface components {
             password: string | null;
             /** Email */
             email?: string | null;
+        };
+        /**
+         * LecturerClassCreate
+         * @description A class a lecturer creates by hand (no roster file); they become its lecturer.
+         */
+        LecturerClassCreate: {
+            /** Course Code */
+            course_code: string;
+            /** Name */
+            name: string;
+            /** Semester */
+            semester: string;
+            /**
+             * Semester End
+             * Format: date
+             */
+            semester_end: string;
+            /**
+             * Late After Minutes
+             * @default 10
+             */
+            late_after_minutes: number;
+            /**
+             * Detect Left Early
+             * @default false
+             */
+            detect_left_early: boolean;
         };
         /** MeOut */
         MeOut: {
@@ -1538,6 +1608,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ClassOut"][];
+                };
+            };
+        };
+    };
+    create_class_api_v1_classes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LecturerClassCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_class_students_api_v1_classes__class_id__students_bulk_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                class_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddStudentsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddStudentsResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

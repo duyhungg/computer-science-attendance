@@ -13,7 +13,7 @@ import {
   UsersIcon,
 } from "lucide-react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { AddStudentDialog } from "@/components/AddStudentDialog";
@@ -32,7 +32,9 @@ import { api, downloadFile } from "@/lib/api";
 import { STATUS_ORDER, attendanceRate, formatTime } from "@/lib/labels";
 import type { ClassOut, ClassStats, RosterEntry, SessionOut } from "@/lib/types";
 
-function ClassDetail({ classId }: { classId: string }) {
+const TABS = ["overview", "sessions", "students"];
+
+function ClassDetail({ classId, initialTab }: { classId: string; initialTab: string }) {
   const router = useRouter();
   const [cls, setCls] = useState<ClassOut | null>(null);
   const [roster, setRoster] = useState<RosterEntry[]>([]);
@@ -166,7 +168,7 @@ function ClassDetail({ classId }: { classId: string }) {
         />
       </div>
 
-      <Tabs defaultValue="overview">
+      <Tabs defaultValue={initialTab}>
         <TabsList>
           <TabsTrigger value="overview">
             <ChartColumnIcon /> Tổng quan
@@ -312,7 +314,8 @@ function ClassDetail({ classId }: { classId: string }) {
 
 function WithParams() {
   const { id } = useParams<{ id: string }>();
-  return <Shell role="lecturer">{() => <ClassDetail classId={id} />}</Shell>;
+  const tab = useSearchParams().get("tab") ?? "";
+  return <Shell role="lecturer">{() => <ClassDetail classId={id} initialTab={TABS.includes(tab) ? tab : "overview"} />}</Shell>;
 }
 
 export default function ClassPage() {

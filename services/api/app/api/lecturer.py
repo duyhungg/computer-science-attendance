@@ -4,11 +4,12 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, File, Form, Response, UploadFile
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
 from app.core import ratelimit
 from app.core.config import get_settings
 from app.core.deps import DB, LecturerUser
-from app.core.errors import bad_request, conflict, not_found
+from app.core.errors import bad_request, conflict, forbidden, not_found
 from app.models import (
     Appeal,
     AttendanceRound,
@@ -23,6 +24,9 @@ from app.models import (
 from app.queue import enqueue
 from app.schemas import (
     AddStudentIn,
+    AddStudentRowError,
+    AddStudentsIn,
+    AddStudentsResult,
     AppealOut,
     AttendancePatchIn,
     AttendanceRow,
@@ -30,6 +34,7 @@ from app.schemas import (
     ClassStats,
     DetectionOut,
     ImportedAccountOut,
+    LecturerClassCreate,
     PhotoOut,
     RosterEntry,
     RosterImportResult,
@@ -98,6 +103,54 @@ async def _parse_upload(file: UploadFile) -> ParsedRoster:
         return parse_roster(data, file.filename or "")
     except RosterError as exc:
         raise bad_request(str(exc)) from exc
+
+
+@router.post("/classes", response_model=ClassOut, status_code=201)
+def create_class(body: LecturerClassCreate, db: DB, user: LecturerUser) -> Class:
+    """Create a class by hand; students are then added one by one or pasted as a list."""
+    if user.role != Role.LECTURER:
+        raise forbidden("Admin tạo lớp qua /admin/classes và chọn giảng viên")
+    if body.semester_end < date.today():
+        # Photos of a class are deleted N days after its semester ends.
+        raise bad_request("Ngày kết thúc học kỳ đã qua")
+    cls = Class(**body.model_dump(), lecturer_id=user.id)
+    db.add(cls)
+    db.flush()
+    audit(db, user.id, "create", "class", cls.id)
+    db.commit()
+    return cls
+
+
+@router.post("/classes/{class_id}/students/bulk", response_model=AddStudentsResult)
+def add_class_students(
+    class_id: int, body: AddStudentsIn, db: DB, user: LecturerUser
+) -> AddStudentsResult:
+    """Add a pasted list; a bad row is reported and skipped, the others still go in."""
+    cls = class_for(db, user, class_id)
+    added: list[ImportedAccountOut] = []
+    errors: list[AddStudentRowError] = []
+    for row in body.students:
+        try:
+            with db.begin_nested():
+                account = add_student(
+                    db,
+                    cls,
+                    student_code=row.student_code,
+                    full_name=row.full_name,
+                    email=row.email,
+                    actor_id=user.id,
+                )
+            added.append(ImportedAccountOut(**account.__dict__))
+        except AddStudentError as exc:
+            errors.append(AddStudentRowError(student_code=row.student_code, message=str(exc)))
+        except IntegrityError:
+            errors.append(
+                AddStudentRowError(
+                    student_code=row.student_code, message="Mã hoặc email đã tồn tại"
+                )
+            )
+    db.commit()
+    return AddStudentsResult(added=added, errors=errors)
 
 
 @router.post("/classes/{class_id}/students", response_model=ImportedAccountOut, status_code=201)

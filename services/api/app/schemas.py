@@ -66,6 +66,17 @@ class ClassCreate(BaseModel):
     detect_left_early: bool = False
 
 
+class LecturerClassCreate(BaseModel):
+    """A class a lecturer creates by hand (no roster file); they become its lecturer."""
+
+    course_code: str = Field(min_length=1, max_length=50)
+    name: str = Field(min_length=1, max_length=255)
+    semester: str = Field(min_length=1, max_length=20)
+    semester_end: date
+    late_after_minutes: int = Field(default=10, ge=0, le=120)
+    detect_left_early: bool = False
+
+
 class ClassOut(ORM):
     id: int
     course_code: str
@@ -250,6 +261,20 @@ class ImportedAccountOut(BaseModel):
     email: str | None = None
 
 
+class AddStudentsIn(BaseModel):
+    students: list["AddStudentIn"] = Field(min_length=1, max_length=300)
+
+
+class AddStudentRowError(BaseModel):
+    student_code: str
+    message: str
+
+
+class AddStudentsResult(BaseModel):
+    added: list[ImportedAccountOut]
+    errors: list[AddStudentRowError]
+
+
 class AddStudentIn(BaseModel):
     student_code: str = Field(min_length=1, max_length=50, pattern=r"^[A-Za-z0-9._-]+$")
     full_name: str = Field(min_length=1, max_length=255)
@@ -294,3 +319,6 @@ class ClassStats(BaseModel):
     closed_sessions: int
     sessions: list[SessionStat]
     students: list[StudentStat]
+
+
+AddStudentsIn.model_rebuild()

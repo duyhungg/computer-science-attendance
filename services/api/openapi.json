@@ -449,6 +449,109 @@
       "OAuth2PasswordBearer": []
      }
     ]
+   },
+   "post": {
+    "tags": [
+     "lecturer"
+    ],
+    "summary": "Create Class",
+    "description": "Create a class by hand; students are then added one by one or pasted as a list.",
+    "operationId": "create_class_api_v1_classes_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LecturerClassCreate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ClassOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ]
+   }
+  },
+  "/api/v1/classes/{class_id}/students/bulk": {
+   "post": {
+    "tags": [
+     "lecturer"
+    ],
+    "summary": "Add Class Students",
+    "description": "Add a pasted list; a bad row is reported and skipped, the others still go in.",
+    "operationId": "add_class_students_api_v1_classes__class_id__students_bulk_post",
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "class_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Class Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AddStudentsIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AddStudentsResult"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
    }
   },
   "/api/v1/classes/{class_id}/students": {
@@ -1810,6 +1913,66 @@
     ],
     "title": "AddStudentIn"
    },
+   "AddStudentRowError": {
+    "properties": {
+     "student_code": {
+      "type": "string",
+      "title": "Student Code"
+     },
+     "message": {
+      "type": "string",
+      "title": "Message"
+     }
+    },
+    "type": "object",
+    "required": [
+     "student_code",
+     "message"
+    ],
+    "title": "AddStudentRowError"
+   },
+   "AddStudentsIn": {
+    "properties": {
+     "students": {
+      "items": {
+       "$ref": "#/components/schemas/AddStudentIn"
+      },
+      "type": "array",
+      "maxItems": 300,
+      "minItems": 1,
+      "title": "Students"
+     }
+    },
+    "type": "object",
+    "required": [
+     "students"
+    ],
+    "title": "AddStudentsIn"
+   },
+   "AddStudentsResult": {
+    "properties": {
+     "added": {
+      "items": {
+       "$ref": "#/components/schemas/ImportedAccountOut"
+      },
+      "type": "array",
+      "title": "Added"
+     },
+     "errors": {
+      "items": {
+       "$ref": "#/components/schemas/AddStudentRowError"
+      },
+      "type": "array",
+      "title": "Errors"
+     }
+    },
+    "type": "object",
+    "required": [
+     "added",
+     "errors"
+    ],
+    "title": "AddStudentsResult"
+   },
    "AppealIn": {
     "properties": {
      "reason": {
@@ -2548,6 +2711,54 @@
      "password"
     ],
     "title": "ImportedAccountOut"
+   },
+   "LecturerClassCreate": {
+    "properties": {
+     "course_code": {
+      "type": "string",
+      "maxLength": 50,
+      "minLength": 1,
+      "title": "Course Code"
+     },
+     "name": {
+      "type": "string",
+      "maxLength": 255,
+      "minLength": 1,
+      "title": "Name"
+     },
+     "semester": {
+      "type": "string",
+      "maxLength": 20,
+      "minLength": 1,
+      "title": "Semester"
+     },
+     "semester_end": {
+      "type": "string",
+      "format": "date",
+      "title": "Semester End"
+     },
+     "late_after_minutes": {
+      "type": "integer",
+      "maximum": 120.0,
+      "minimum": 0.0,
+      "title": "Late After Minutes",
+      "default": 10
+     },
+     "detect_left_early": {
+      "type": "boolean",
+      "title": "Detect Left Early",
+      "default": false
+     }
+    },
+    "type": "object",
+    "required": [
+     "course_code",
+     "name",
+     "semester",
+     "semester_end"
+    ],
+    "title": "LecturerClassCreate",
+    "description": "A class a lecturer creates by hand (no roster file); they become its lecturer."
    },
    "MeOut": {
     "properties": {

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRightIcon, BookOpenIcon, CalendarCheckIcon, PercentIcon, PlusIcon, UsersIcon } from "lucide-react";
+import { ArrowRightIcon, BookOpenIcon, CalendarCheckIcon, PencilLineIcon, PercentIcon, PlusIcon, UsersIcon } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { EmptyState, ErrorAlert, PageHeader, StatTile } from "@/components/app";
@@ -106,11 +106,18 @@ function Dashboard({ me }: { me: Me }) {
         title="Lớp học của tôi"
         description="Mở lớp để bắt đầu buổi học, chụp ảnh và xác nhận điểm danh."
         actions={
-          <Button asChild>
-            <Link href="/lecturer/import">
-              <PlusIcon /> Tạo lớp từ Excel
-            </Link>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild variant="outline">
+              <Link href="/lecturer/classes/new">
+                <PencilLineIcon /> Tạo lớp thủ công
+              </Link>
+            </Button>
+            <Button asChild>
+              <Link href="/lecturer/import">
+                <PlusIcon /> Tạo lớp từ Excel
+              </Link>
+            </Button>
+          </div>
         }
       />
       <ErrorAlert error={error} />
@@ -139,13 +146,20 @@ function Dashboard({ me }: { me: Me }) {
         <EmptyState
           icon={BookOpenIcon}
           title="Chưa có lớp nào"
-          description="Tải file danh sách lớp xuất từ phòng đào tạo để tạo lớp và tài khoản sinh viên."
+          description="Tải file danh sách lớp xuất từ phòng đào tạo, hoặc tạo lớp và nhập sinh viên thủ công."
           action={
-            <Button asChild>
-              <Link href="/lecturer/import">
-                <PlusIcon /> Tạo lớp từ Excel
-              </Link>
-            </Button>
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button asChild>
+                <Link href="/lecturer/import">
+                  <PlusIcon /> Tạo lớp từ Excel
+                </Link>
+              </Button>
+              <Button asChild variant="outline">
+                <Link href="/lecturer/classes/new">
+                  <PencilLineIcon /> Tạo lớp thủ công
+                </Link>
+              </Button>
+            </div>
           }
         />
       )}
