@@ -102,9 +102,13 @@ def sign_in(db: Session, ident: GoogleIdentity) -> User:
     """The account for this Google identity; links it on first use (audited in `link`)."""
     user = find_user(db, ident)
     if user is None or not user.is_active:
+        # Naming the Google account helps when the browser has several signed in.
+        # Returned to the caller only (their own address), never logged.
         raise forbidden(
-            "Tài khoản Google này chưa được liên kết. Đăng nhập bằng mật khẩu một lần, "
-            "rồi chọn “Liên kết Google” trong trang tài khoản."
+            f"Tài khoản Google {ident.email or 'này'} chưa được liên kết với tài khoản nào. "
+            "Nếu bạn có nhiều tài khoản Google, hãy chọn đúng tài khoản đã liên kết; "
+            "nếu chưa liên kết, đăng nhập bằng mật khẩu một lần rồi chọn “Liên kết Google” "
+            "trong trang Tài khoản & bảo mật."
         )
     link(db, user, ident)
     return user

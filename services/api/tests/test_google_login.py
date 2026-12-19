@@ -5,11 +5,11 @@ from collections.abc import Iterator
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from app.core.config import get_settings
 from app.core.db import get_sessionmaker
-from app.models import AuditLog, User
+from app.models import AuditLog, Role, User
 from app.services import google_auth
 from app.services.google_auth import GoogleIdentity, InvalidGoogleToken
 from tests.conftest import login
@@ -83,7 +83,9 @@ def test_school_domain_without_workspace_claim_is_refused(client, admin_headers)
 
 def test_unknown_or_unverified_google_account_is_refused(client, admin_headers) -> None:
     setup_class(client, admin_headers)
-    assert google(client, "tok-personal").status_code == 403
+    refused = google(client, "tok-personal")
+    assert refused.status_code == 403
+    assert "someone@gmail.com" in refused.json()["detail"]  # says which Google account was used
     assert google(client, "tok-unverified").status_code == 403
     assert google(client, "not-a-token").status_code == 401
     db = get_sessionmaker()()
@@ -151,3 +153,16 @@ def test_verify_token_rejects_bad_tokens(monkeypatch) -> None:
 def test_student_domains_tolerate_at_sign_and_spaces(monkeypatch) -> None:
     monkeypatch.setattr(get_settings(), "google_student_domains", " @St.School.edu , b.edu,, ")
     assert get_settings().student_domains == {"st.school.edu", "b.edu"}
+
+
+@pytest.mark.parametrize("key", ["tok-lecturer", "tok-student-school"])
+def test_second_google_sign_in_uses_the_stored_link(client, admin_headers, key) -> None:
+    setup_class(client, admin_headers)
+    with get_sessionmaker()() as db:  # students as created by a roster import
+        db.execute(update(User).where(User.role == Role.STUDENT).values(must_change_password=True))
+        db.commit()
+    first = google(client, key)
+    assert first.status_code == 200, first.text
+    for _ in range(2):  # log out, sign in again with the same Google account
+        again = google(client, key)
+        assert again.status_code == 200, again.text
