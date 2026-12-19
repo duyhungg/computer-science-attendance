@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -16,12 +17,22 @@ from app.domain.schedule import (
     Slot,
     SlotException,
     can_open,
+    clashing,
     occurrence_on,
     occurrences,
     slots_overlap,
 )
-from app.models import Class, ClassSchedule, ClassSession, ScheduleException, User
-from app.schemas import OccurrenceOut, ScheduleExceptionIn, ScheduleIn
+from app.models import (
+    AttendanceRecord,
+    Class,
+    ClassSchedule,
+    ClassSession,
+    Enrollment,
+    ScheduleException,
+    Student,
+    User,
+)
+from app.schemas import MyMeetingOut, OccurrenceOut, ScheduleExceptionIn, ScheduleIn
 from app.services.access import class_for
 from app.services.audit import audit
 
@@ -273,3 +284,113 @@ def lecturer_today(db: Session, user: User) -> list[OccurrenceOut]:
     classes = list(db.scalars(select(Class).where(Class.lecturer_id == user.id)))
     today = local_today()
     return class_occurrences(db, classes, today, today, include_cancelled=True)
+
+
+def _local_bounds(first: date, last: date) -> tuple[datetime, datetime]:
+    """UTC instants spanning the local dates [first, last]."""
+    tz = get_settings().tz
+    lo = datetime.combine(first, time(), tzinfo=tz).astimezone(UTC)
+    hi = datetime.combine(last + timedelta(days=1), time(), tzinfo=tz).astimezone(UTC)
+    return lo, hi
+
+
+def student_timetable(db: Session, student: Student, first: date, last: date) -> list[MyMeetingOut]:
+    """The student's meetings in [first, last] across all their classes, with their status.
+
+    Sessions opened outside the timetable are included too, so every held class shows up.
+    Only the student's own record is read: nothing about classmates is returned.
+    """
+    classes = list(
+        db.scalars(
+            select(Class)
+            .join(Enrollment, Enrollment.class_id == Class.id)
+            .where(Enrollment.student_id == student.id)
+        )
+    )
+    if not classes or last < first:
+        return []
+    by_class = {c.id: c for c in classes}
+    lecturers = {
+        u.id: u.full_name
+        for u in db.scalars(select(User).where(User.id.in_({c.lecturer_id for c in classes})))
+    }
+    lo, hi = _local_bounds(first, last)
+    ad_hoc = list(
+        db.scalars(
+            select(ClassSession).where(
+                ClassSession.class_id.in_(by_class),
+                ClassSession.schedule_id.is_(None),
+                ClassSession.started_at >= lo,
+                ClassSession.started_at < hi,
+            )
+        )
+    )
+    timetable = class_occurrences(db, classes, first, last, include_cancelled=True)
+    session_ids = [o.session_id for o in timetable if o.session_id] + [s.id for s in ad_hoc]
+    records = {
+        r.session_id: r
+        for r in db.scalars(
+            select(AttendanceRecord).where(
+                AttendanceRecord.student_id == student.id,
+                AttendanceRecord.session_id.in_(session_ids or [-1]),
+            )
+        )
+    }
+    tz = get_settings().tz
+
+    def meeting_out(cls: Class, session_id: int | None, held: dict[str, Any]) -> MyMeetingOut:
+        rec = records.get(session_id) if session_id else None
+        return MyMeetingOut(
+            class_id=cls.id,
+            class_name=cls.name,
+            course_code=cls.course_code,
+            lecturer_name=lecturers.get(cls.lecturer_id, ""),
+            session_id=session_id,
+            my_status=rec.status if rec else None,
+            check_in_at=rec.check_in_at if rec else None,
+            clash=False,
+            **held,
+        )
+
+    out = [
+        meeting_out(
+            by_class[o.class_id],
+            o.session_id,
+            {
+                "schedule_id": o.schedule_id,
+                "occurrence_date": o.occurrence_date,
+                "local_date": o.start.astimezone(tz).date(),
+                "start": o.start,
+                "end": o.end,
+                "room": o.room,
+                "cancelled": o.cancelled,
+                "moved": o.moved,
+                "note": o.note,
+                "session_status": o.session_status,
+            },
+        )
+        for o in timetable
+    ] + [
+        meeting_out(
+            by_class[s.class_id],
+            s.id,
+            {
+                "schedule_id": None,
+                "occurrence_date": None,
+                "local_date": s.started_at.astimezone(tz).date(),
+                "start": s.started_at,
+                "end": s.scheduled_end,
+                "room": s.room,
+                "cancelled": False,
+                "moved": False,
+                "note": None,
+                "session_status": s.status,
+            },
+        )
+        for s in ad_hoc
+    ]
+    out.sort(key=lambda m: (m.start, m.class_id))
+    live = [(i, m.start, m.end) for i, m in enumerate(out) if not m.cancelled and m.end]
+    for j in clashing([(a, b) for _, a, b in live]):
+        out[live[j][0]].clash = True
+    return out

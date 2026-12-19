@@ -34,6 +34,9 @@ biệt được buổi nghỉ với buổi quên điểm danh.
 
 - Giảng viên thấy "Lịch dạy hôm nay" và bắt đầu buổi bằng một chạm; tab "Lịch học" trong trang lớp để nhập
   lịch, đánh dấu nghỉ và dời buổi.
-- Việc sau (đợt 2): sinh viên xem lịch tuần, danh sách buổi đã qua mà chưa điểm danh, cảnh báo trùng lịch
-  giữa các lớp của một giảng viên, nhập lịch theo tiết và đọc lịch từ file Excel của phòng đào tạo.
+- Đợt 2 (đã làm): sinh viên xem thời khoá biểu tuần của mọi lớp mình học (`GET /students/me/timetable`),
+  gồm cả buổi đột xuất, kết quả điểm danh **của chính mình** từng buổi, buổi nghỉ / dời, và cảnh báo hai buổi
+  trùng giờ. API chỉ đọc bản ghi điểm danh của sinh viên đang đăng nhập, không trả dữ liệu bạn cùng lớp.
+- Việc sau: cảnh báo trùng lịch giữa các lớp của một giảng viên, nhập lịch theo tiết và đọc lịch từ file
+  Excel của phòng đào tạo.
 - Nếu muốn lượt 1 chụp sau mốc ân hạn cũng tính `late`, đó là thay đổi quy tắc §4 và cần ADR mới.

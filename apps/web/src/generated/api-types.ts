@@ -724,6 +724,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/students/me/timetable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Timetable
+         * @description My meetings across all my classes in a range of local dates (default: this week).
+         */
+        get: operations["my_timetable_api_v1_students_me_timetable_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/students/me/attendance/{session_id}/appeals": {
         parameters: {
             query?: never;
@@ -1124,6 +1144,54 @@ export interface components {
             started_at: string;
             /** Status */
             status: string;
+            /** Check In At */
+            check_in_at: string | null;
+        };
+        /**
+         * MyMeetingOut
+         * @description One meeting in a student's own timetable, with their attendance once it is held.
+         */
+        MyMeetingOut: {
+            /** Class Id */
+            class_id: number;
+            /** Class Name */
+            class_name: string;
+            /** Course Code */
+            course_code: string;
+            /** Lecturer Name */
+            lecturer_name: string;
+            /** Schedule Id */
+            schedule_id: number | null;
+            /** Occurrence Date */
+            occurrence_date: string | null;
+            /**
+             * Local Date
+             * Format: date
+             */
+            local_date: string;
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /** End */
+            end: string | null;
+            /** Room */
+            room: string | null;
+            /** Cancelled */
+            cancelled: boolean;
+            /** Moved */
+            moved: boolean;
+            /** Note */
+            note: string | null;
+            /** Clash */
+            clash: boolean;
+            /** Session Id */
+            session_id: number | null;
+            /** Session Status */
+            session_status: string | null;
+            /** My Status */
+            my_status: string | null;
             /** Check In At */
             check_in_at: string | null;
         };
@@ -2969,6 +3037,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MyAttendanceRow"][];
+                };
+            };
+        };
+    };
+    my_timetable_api_v1_students_me_timetable_get: {
+        parameters: {
+            query?: {
+                from?: string | null;
+                to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyMeetingOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

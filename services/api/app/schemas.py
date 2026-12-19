@@ -390,3 +390,26 @@ class OccurrenceOut(BaseModel):
     can_open: bool  # inside the start window now
     session_id: int | None
     session_status: str | None
+
+
+class MyMeetingOut(BaseModel):
+    """One meeting in a student's own timetable, with their attendance once it is held."""
+
+    class_id: int
+    class_name: str
+    course_code: str
+    lecturer_name: str
+    schedule_id: int | None  # None: a session the lecturer opened outside the timetable
+    occurrence_date: date | None
+    local_date: date  # the date it is held, Asia/Ho_Chi_Minh
+    start: datetime
+    end: datetime | None
+    room: str | None
+    cancelled: bool
+    moved: bool
+    note: str | None
+    clash: bool  # overlaps another of the student's meetings
+    session_id: int | None
+    session_status: str | None
+    my_status: str | None  # present | late | absent | excused | left_early, once recorded
+    check_in_at: datetime | None

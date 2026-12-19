@@ -11,6 +11,7 @@ export type DetectionOut = S["DetectionOut"];
 export type AttendanceRow = S["AttendanceRow"];
 export type SuggestionOut = S["SuggestionOut"];
 export type MyAttendanceRow = S["MyAttendanceRow"];
+export type MyMeeting = S["MyMeetingOut"];
 export type TokenPair = S["TokenPair"];
 export type RosterPreview = S["RosterPreview"];
 export type RosterImportResult = S["RosterImportResult"];

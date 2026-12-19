@@ -2154,6 +2154,83 @@
     ]
    }
   },
+  "/api/v1/students/me/timetable": {
+   "get": {
+    "tags": [
+     "student"
+    ],
+    "summary": "My Timetable",
+    "description": "My meetings across all my classes in a range of local dates (default: this week).",
+    "operationId": "my_timetable_api_v1_students_me_timetable_get",
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "from",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "From"
+      }
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "To"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/MyMeetingOut"
+         },
+         "title": "Response My Timetable Api V1 Students Me Timetable Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/students/me/attendance/{session_id}/appeals": {
    "post": {
     "tags": [
@@ -3227,6 +3304,173 @@
      "check_in_at"
     ],
     "title": "MyAttendanceRow"
+   },
+   "MyMeetingOut": {
+    "properties": {
+     "class_id": {
+      "type": "integer",
+      "title": "Class Id"
+     },
+     "class_name": {
+      "type": "string",
+      "title": "Class Name"
+     },
+     "course_code": {
+      "type": "string",
+      "title": "Course Code"
+     },
+     "lecturer_name": {
+      "type": "string",
+      "title": "Lecturer Name"
+     },
+     "schedule_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Schedule Id"
+     },
+     "occurrence_date": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Occurrence Date"
+     },
+     "local_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Local Date"
+     },
+     "start": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Start"
+     },
+     "end": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "End"
+     },
+     "room": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Room"
+     },
+     "cancelled": {
+      "type": "boolean",
+      "title": "Cancelled"
+     },
+     "moved": {
+      "type": "boolean",
+      "title": "Moved"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "clash": {
+      "type": "boolean",
+      "title": "Clash"
+     },
+     "session_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Session Id"
+     },
+     "session_status": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Session Status"
+     },
+     "my_status": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "My Status"
+     },
+     "check_in_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Check In At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "class_id",
+     "class_name",
+     "course_code",
+     "lecturer_name",
+     "schedule_id",
+     "occurrence_date",
+     "local_date",
+     "start",
+     "end",
+     "room",
+     "cancelled",
+     "moved",
+     "note",
+     "clash",
+     "session_id",
+     "session_status",
+     "my_status",
+     "check_in_at"
+    ],
+    "title": "MyMeetingOut",
+    "description": "One meeting in a student's own timetable, with their attendance once it is held."
    },
    "OccurrenceOut": {
     "properties": {

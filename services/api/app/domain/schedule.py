@@ -6,7 +6,7 @@ as local weekday + times; each meeting it produces is turned into UTC instants h
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from enum import StrEnum
@@ -166,3 +166,16 @@ def slots_overlap(a: Slot, b: Slot) -> bool:
 def can_open(occ: Occurrence, now: datetime, early: timedelta) -> bool:
     """A meeting can be started from shortly before its start until its end."""
     return not occ.cancelled and occ.start - early <= now <= occ.end
+
+
+def clashing(spans: Sequence[tuple[datetime, datetime]]) -> set[int]:
+    """Indexes of the [start, end) spans that overlap at least one other span."""
+    order = sorted(range(len(spans)), key=lambda i: spans[i])
+    out: set[int] = set()
+    latest: int | None = None  # the span seen so far that ends last
+    for i in order:
+        if latest is not None and spans[i][0] < spans[latest][1]:
+            out.update((i, latest))
+        if latest is None or spans[i][1] > spans[latest][1]:
+            latest = i
+    return out

@@ -7,6 +7,7 @@ from app.domain.schedule import (
     Slot,
     SlotException,
     can_open,
+    clashing,
     occurrences,
     slots_overlap,
 )
@@ -122,3 +123,15 @@ def test_open_window() -> None:
     assert not can_open(o, datetime(2027, 1, 5, 13, 31, tzinfo=UTC), early)
     cancelled = Occurrence(**{**o.__dict__, "cancelled": True})
     assert not can_open(cancelled, datetime(2027, 1, 5, 11, tzinfo=UTC), early)
+
+
+def test_clashing_spans() -> None:
+    def span(h1: int, h2: int) -> tuple[datetime, datetime]:
+        return datetime(2027, 1, 5, h1, tzinfo=UTC), datetime(2027, 1, 5, h2, tzinfo=UTC)
+
+    assert clashing([]) == set()
+    # 7-9 and 9-11 only touch; 8-12 overlaps both; 13-14 is alone.
+    assert clashing([span(7, 9), span(9, 11), span(13, 14)]) == set()
+    assert clashing([span(7, 9), span(9, 11), span(8, 12), span(13, 14)]) == {0, 1, 2}
+    # A long span overlapping a later one after a short one in between.
+    assert clashing([span(1, 10), span(2, 3), span(5, 6)]) == {0, 1, 2}

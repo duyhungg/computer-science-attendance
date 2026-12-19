@@ -259,3 +259,84 @@ def test_timetable_permissions(client, admin_headers, setup) -> None:
         f"{API}/classes/{class_id}/sessions", headers=lect, json={"schedule_id": sid}
     )
     assert half.status_code == 400
+
+
+def test_student_timetable(client, admin_headers, setup) -> None:
+    class_id, lect, sid = setup
+    sv1 = login(client, "sv1@school.edu", "student-123")
+    sv2 = login(client, "sv2@school.edu", "student-123")
+    week = {"from": "2027-01-04", "to": "2027-01-10"}
+
+    def mine(h: dict[str, str], **params: str) -> list[dict]:
+        r = client.get(f"{API}/students/me/timetable", headers=h, params=params or week)
+        assert r.status_code == 200, r.text
+        return r.json()
+
+    (m,) = mine(sv1)
+    assert m["class_id"] == class_id and m["lecturer_name"] == "Thầy A"
+    assert m["local_date"] == "2027-01-05" and m["room"] == "A5-202"
+    assert at(m["start"]) == datetime(2027, 1, 5, 11, tzinfo=UTC)
+    assert m["session_id"] is None and m["my_status"] is None and m["clash"] is False
+    assert mine(sv1, **{}) == [m]  # default range: the clock's week
+
+    # Held and closed with nobody seen: the student sees their own result.
+    sess_id = open_meeting(client, class_id, lect, sid, "2027-01-05").json()["id"]
+    assert client.post(f"{API}/sessions/{sess_id}/close", headers=lect).status_code == 200
+    (m,) = mine(sv1)
+    assert m["session_id"] == sess_id and m["session_status"] == "closed"
+    assert m["my_status"] == "absent"
+
+    # A cancelled meeting stays visible, flagged.
+    client.put(
+        f"{API}/schedules/{sid}/exceptions",
+        headers=lect,
+        json={"on_date": "2027-01-12", "kind": "cancelled", "note": "Nghỉ lễ"},
+    )
+    (m,) = mine(sv1, **{"from": "2027-01-11", "to": "2027-01-17"})
+    assert m["cancelled"] is True and m["note"] == "Nghỉ lễ"
+
+    # A second class at an overlapping time, only sv1 enrolled: both meetings clash for sv1.
+    other = client.post(
+        f"{API}/admin/classes",
+        headers=admin_headers,
+        json={
+            "course_code": "CS202",
+            "name": "Thị giác máy tính",
+            "semester": "2026-2",
+            "semester_end": "2027-01-31",
+            "lecturer_id": client.get(f"{API}/auth/me", headers=lect).json()["id"],
+        },
+    ).json()["id"]
+    client.post(
+        f"{API}/admin/classes/{other}/enrollments",
+        headers=admin_headers,
+        json={"student_codes": ["SV001"]},
+    )
+    r = client.post(
+        f"{API}/classes/{other}/schedules",
+        headers=lect,
+        json={"weekday": 1, "start_time": "19:00", "end_time": "21:00", "valid_from": "2027-01-05"},
+    )
+    assert r.status_code == 201, r.text
+    two = mine(sv1, **{"from": "2027-01-18", "to": "2027-01-24"})
+    assert [x["class_id"] for x in two] == [class_id, other]
+    assert all(x["clash"] for x in two)
+    (only,) = mine(sv2, **{"from": "2027-01-18", "to": "2027-01-24"})
+    assert only["class_id"] == class_id and only["clash"] is False
+
+    # A session opened outside the timetable shows up too.
+    adhoc = client.post(f"{API}/classes/{other}/sessions", headers=lect, json={}).json()["id"]
+    week1 = mine(sv1)
+    # Week 1 now: the held meeting, the second class's 19:00 meeting, and the ad-hoc session.
+    assert sorted(x["session_id"] or 0 for x in week1) == [0, sess_id, adhoc]
+    (extra,) = [x for x in week1 if x["session_id"] == adhoc]
+    assert extra["schedule_id"] is None and extra["session_status"] == "open"
+    (own,) = mine(sv2)  # sv2 is not in the second class and sees only their own record
+    assert own["session_id"] == sess_id and own["my_status"] == "absent"
+
+    # Students only: lecturers have no timetable here; bad ranges are refused.
+    assert client.get(f"{API}/students/me/timetable", headers=lect).status_code == 403
+    bad = {"from": "2027-01-10", "to": "2027-01-04"}
+    assert client.get(f"{API}/students/me/timetable", headers=sv1, params=bad).status_code == 400
+    huge = {"from": "2027-01-01", "to": "2027-12-31"}
+    assert client.get(f"{API}/students/me/timetable", headers=sv1, params=huge).status_code == 400

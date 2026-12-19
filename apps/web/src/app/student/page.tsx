@@ -19,6 +19,7 @@ import { toast } from "sonner";
 import { EmptyState, ErrorAlert, PageHeader, StatTile, StatusBadge } from "@/components/app";
 import { CameraButton } from "@/components/CameraCapture";
 import { StatusBar } from "@/components/charts";
+import { StudentTimetable } from "@/components/StudentTimetable";
 import { Shell } from "@/components/Shell";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -255,6 +256,20 @@ function StudentHome({ me }: { me: Me }) {
         <StatTile label="Đi trễ" value={history ? (summary.late ?? 0) : null} icon={ClockIcon} />
         <StatTile label="Vắng" value={history ? (summary.absent ?? 0) : null} icon={XIcon} />
       </div>
+
+      <StudentTimetable
+        onAppeal={(m) =>
+          m.session_id &&
+          setAppealFor({
+            session_id: m.session_id,
+            class_id: m.class_id,
+            class_name: m.class_name,
+            started_at: m.start,
+            status: m.my_status ?? "absent",
+            check_in_at: m.check_in_at,
+          })
+        }
+      />
 
       <div className="grid gap-4 lg:grid-cols-[1fr_1.2fr]">
         <Card>

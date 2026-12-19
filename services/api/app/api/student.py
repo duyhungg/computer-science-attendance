@@ -1,8 +1,8 @@
 import secrets
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, File, Request, UploadFile
+from fastapi import APIRouter, File, Query, Request, UploadFile
 from sqlalchemy import delete, select
 
 from app.core.config import get_settings
@@ -28,8 +28,9 @@ from app.schemas import (
     EnrollmentJobOut,
     EnrollmentStatus,
     MyAttendanceRow,
+    MyMeetingOut,
 )
-from app.services import recognition
+from app.services import recognition, schedule_service
 from app.services.audit import audit
 from app.services.uploads import read_image
 from app.storage import get_storage
@@ -37,6 +38,7 @@ from app.storage import get_storage
 router = APIRouter(prefix="/students/me", tags=["student"])
 
 APPEAL_WINDOW_HOURS = 48
+MAX_TIMETABLE_DAYS = 190
 
 
 def _me(db: DB, user: StudentUser) -> Student:
@@ -175,6 +177,22 @@ def my_attendance(db: DB, user: StudentUser) -> list[MyAttendanceRow]:
         )
         for rec, sess, cls in rows
     ]
+
+
+@router.get("/timetable", response_model=list[MyMeetingOut])
+def my_timetable(
+    db: DB,
+    user: StudentUser,
+    start: Annotated[date | None, Query(alias="from")] = None,
+    end: Annotated[date | None, Query(alias="to")] = None,
+) -> list[MyMeetingOut]:
+    """My meetings across all my classes in a range of local dates (default: this week)."""
+    today = schedule_service.local_today()
+    first = start or today - timedelta(days=today.weekday())
+    last = end or first + timedelta(days=6)
+    if last < first or (last - first).days > MAX_TIMETABLE_DAYS:
+        raise bad_request("Khoảng ngày không hợp lệ")
+    return schedule_service.student_timetable(db, _me(db, user), first, last)
 
 
 @router.post("/attendance/{session_id}/appeals", response_model=AppealOut, status_code=201)
