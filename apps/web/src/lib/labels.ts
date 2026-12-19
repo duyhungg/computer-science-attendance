@@ -102,3 +102,26 @@ export function formatDay(day: string): string {
 export function localDay(iso: string): string {
   return new Date(iso).toLocaleDateString("en-CA", { timeZone: TZ });
 }
+
+/** "YYYY-MM-DD" + n days (calendar arithmetic, no time zone involved). */
+export function addDays(day: string, n: number): string {
+  const [y, m, d] = day.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+}
+
+/** Monday of the week containing `day`. */
+export function mondayOf(day: string): string {
+  const [y, m, d] = day.split("-").map(Number);
+  return addDays(day, -((new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7));
+}
+
+/** Today in Asia/Ho_Chi_Minh, as "YYYY-MM-DD". */
+export function todayLocal(): string {
+  return localDay(new Date().toISOString());
+}
+
+/** "2027-01-05" -> "05/01". */
+export function shortDay(day: string): string {
+  const [, m, d] = day.split("-");
+  return `${d}/${m}`;
+}

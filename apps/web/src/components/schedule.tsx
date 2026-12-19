@@ -4,19 +4,23 @@ import {
   CalendarClockIcon,
   CalendarOffIcon,
   CalendarSyncIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
   ClockIcon,
   Loader2Icon,
   MapPinIcon,
   PlayIcon,
   PlusIcon,
+  SearchIcon,
   Trash2Icon,
   Undo2Icon,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { EmptyState, ErrorAlert } from "@/components/app";
+import { EmptyState, ErrorAlert, StatusBadge } from "@/components/app";
+import { StatusBar } from "@/components/charts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -31,9 +35,22 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { api } from "@/lib/api";
-import { WEEKDAY_LABEL, formatClock, formatDay, hhmm, localDay } from "@/lib/labels";
-import type { Occurrence, Schedule, SessionOut } from "@/lib/types";
+import {
+  STATUS_LABEL,
+  STATUS_ORDER,
+  WEEKDAY_LABEL,
+  addDays,
+  formatClock,
+  formatDay,
+  hhmm,
+  localDay,
+  mondayOf,
+  shortDay,
+  todayLocal,
+} from "@/lib/labels";
+import type { AttendanceRow, Occurrence, Schedule, SessionOut } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 /** Start a timetable meeting; the session's start is the scheduled time (ADR 0004). */
@@ -312,6 +329,128 @@ function MoveForm({ o, onDone }: { o: Occurrence; onDone: () => void }) {
   );
 }
 
+/** One meeting: each student's attendance status (or why there is none). */
+function MeetingDialog({ o, now, onClose }: { o: Occurrence | null; now: number; onClose: () => void }) {
+  return (
+    <Dialog open={!!o} onOpenChange={(v) => !v && onClose()}>
+      <DialogContent className="max-h-[100dvh] overflow-y-auto sm:max-w-2xl">
+        {o && <MeetingDetail key={`${o.schedule_id}-${o.occurrence_date}`} o={o} now={now} />}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function MeetingDetail({ o, now }: { o: Occurrence; now: number }) {
+  const [rows, setRows] = useState<AttendanceRow[] | null>(o.session_id ? null : []);
+  const [error, setError] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [status, setStatus] = useState<string | null>(null);
+  useEffect(() => {
+    if (!o.session_id) return;
+    api<AttendanceRow[]>(`/sessions/${o.session_id}/attendance`)
+      .then(setRows)
+      .catch((e: Error) => setError(e.message));
+  }, [o.session_id]);
+
+  const counts = useMemo(() => {
+    const c: Record<string, number> = {};
+    for (const r of rows ?? []) c[r.status] = (c[r.status] ?? 0) + 1;
+    return c;
+  }, [rows]);
+  const q = query.trim().toLowerCase();
+  const shown = (rows ?? [])
+    .filter((r) => !status || r.status === status)
+    .filter((r) => !q || r.student_code.toLowerCase().includes(q) || r.full_name.toLowerCase().includes(q))
+    // Absent first: those are the ones a lecturer looks for.
+    .sort((a, b) => STATUS_ORDER.indexOf(b.status as never) - STATUS_ORDER.indexOf(a.status as never) || a.student_code.localeCompare(b.student_code));
+
+  const past = new Date(o.end).getTime() < now;
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>
+          {formatDay(localDay(o.start))} · {timeRange(o)}
+        </DialogTitle>
+        <DialogDescription className="flex flex-wrap items-center gap-2">
+          <span>{o.class_name}</span>
+          {o.room && <span>· {o.room}</span>}
+          <MeetingState o={o} now={now} />
+          {o.session_status === "open" && <span>· kết quả tạm tính, chưa chốt</span>}
+        </DialogDescription>
+      </DialogHeader>
+
+      {o.cancelled ? (
+        <EmptyState icon={CalendarOffIcon} title="Buổi nghỉ" description={o.note ?? "Buổi này được đánh dấu nghỉ, không điểm danh."} />
+      ) : !o.session_id ? (
+        <EmptyState
+          icon={CalendarClockIcon}
+          title={past ? "Buổi này chưa được điểm danh" : "Buổi học chưa diễn ra"}
+          description={past ? "Không có dữ liệu điểm danh cho buổi này." : `Có thể bắt đầu điểm danh từ ${formatClock(o.opens_at)}.`}
+        />
+      ) : error ? (
+        <ErrorAlert error={error} />
+      ) : rows === null ? (
+        <Skeleton className="h-64" />
+      ) : (
+        <div className="space-y-3">
+          <StatusBar counts={counts} />
+          <div className="flex flex-wrap gap-1.5">
+            <Button size="sm" variant={status === null ? "default" : "outline"} className="h-7" onClick={() => setStatus(null)}>
+              Tất cả {rows.length}
+            </Button>
+            {STATUS_ORDER.filter((k) => counts[k]).map((k) => (
+              <Button key={k} size="sm" variant={status === k ? "default" : "outline"} className="h-7" onClick={() => setStatus(status === k ? null : k)}>
+                {STATUS_LABEL[k]} {counts[k]}
+              </Button>
+            ))}
+          </div>
+          <div className="relative">
+            <SearchIcon className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input placeholder="Tìm theo MSSV hoặc tên" className="pl-9" value={query} onChange={(e) => setQuery(e.target.value)} />
+          </div>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>MSSV</TableHead>
+                <TableHead>Họ tên</TableHead>
+                <TableHead>Trạng thái</TableHead>
+                <TableHead className="text-right">Giờ vào</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {shown.map((r) => (
+                <TableRow key={r.student_id}>
+                  <TableCell className="font-mono text-xs">{r.student_code}</TableCell>
+                  <TableCell>
+                    {r.full_name}
+                    {r.note && <p className="text-xs text-muted-foreground">{r.note}</p>}
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex flex-wrap items-center gap-1">
+                      <StatusBadge status={r.status} />
+                      {r.overridden && <span className="text-xs text-muted-foreground">sửa tay</span>}
+                    </div>
+                  </TableCell>
+                  <TableCell className="text-right text-xs tabular-nums">
+                    {r.check_in_at ? formatClock(r.check_in_at) : "—"}
+                    {r.first_seen_round_no && <span className="text-muted-foreground"> · lượt {r.first_seen_round_no}</span>}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+          {shown.length === 0 && <p className="py-4 text-center text-sm text-muted-foreground">Không có sinh viên phù hợp.</p>}
+          <DialogFooter>
+            <Button asChild variant="outline">
+              <Link href={`/lecturer/sessions/${o.session_id}`}>Mở buổi học để sửa điểm danh</Link>
+            </Button>
+          </DialogFooter>
+        </div>
+      )}
+    </>
+  );
+}
+
 /** Weekly slots of a class, and its next four weeks with cancel / move / undo per meeting. */
 export function ScheduleTab({ classId, onChange }: { classId: string; onChange?: () => void }) {
   const [slots, setSlots] = useState<Schedule[] | null>(null);
@@ -319,16 +458,23 @@ export function ScheduleTab({ classId, onChange }: { classId: string; onChange?:
   const [error, setError] = useState<string | null>(null);
   const [moving, setMoving] = useState<Occurrence | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [viewing, setViewing] = useState<Occurrence | null>(null);
   const [now] = useState(() => Date.now());
+  const [weekStart, setWeekStart] = useState(() => mondayOf(todayLocal()));
+  const weekEnd = addDays(weekStart, 6);
+  const thisWeek = mondayOf(todayLocal());
 
   const load = useCallback(() => {
-    Promise.all([api<Schedule[]>(`/classes/${classId}/schedules`), api<Occurrence[]>(`/classes/${classId}/occurrences`)])
+    Promise.all([
+      api<Schedule[]>(`/classes/${classId}/schedules`),
+      api<Occurrence[]>(`/classes/${classId}/occurrences?from=${weekStart}&to=${addDays(weekStart, 6)}`),
+    ])
       .then(([s, m]) => {
         setSlots(s);
         setMeetings(m);
       })
       .catch((e: Error) => setError(e.message));
-  }, [classId]);
+  }, [classId, weekStart]);
   useEffect(load, [load]);
   const changed = () => {
     load();
@@ -390,12 +536,31 @@ export function ScheduleTab({ classId, onChange }: { classId: string; onChange?:
 
       <Card>
         <CardHeader>
-          <CardTitle>4 tuần tới</CardTitle>
-          <CardDescription>Đánh dấu nghỉ (lễ, Tết, bận) hoặc dời một buổi mà không đổi lịch tuần.</CardDescription>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <CardTitle>
+              Tuần {shortDay(weekStart)} – {shortDay(weekEnd)}
+            </CardTitle>
+            <div className="flex items-center gap-1">
+              <Button variant="outline" size="icon" className="size-8" aria-label="Tuần trước" onClick={() => setWeekStart(addDays(weekStart, -7))}>
+                <ChevronLeftIcon />
+              </Button>
+              <Button variant="outline" size="sm" className="h-8" disabled={weekStart === thisWeek} onClick={() => setWeekStart(thisWeek)}>
+                Tuần này
+              </Button>
+              <Button variant="outline" size="icon" className="size-8" aria-label="Tuần sau" onClick={() => setWeekStart(addDays(weekStart, 7))}>
+                <ChevronRightIcon />
+              </Button>
+            </div>
+          </div>
+          <CardDescription>Bấm vào một buổi để xem điểm danh của từng sinh viên. Có thể đánh dấu nghỉ hoặc dời buổi.</CardDescription>
         </CardHeader>
         <CardContent>
           {meetings.length === 0 ? (
-            <EmptyState icon={CalendarClockIcon} title="Chưa có buổi nào" description="Thêm lịch hằng tuần ở bên trái." />
+            <EmptyState
+              icon={CalendarClockIcon}
+              title={slots.length ? "Tuần này không có buổi học" : "Chưa có lịch học"}
+              description={slots.length ? "Chuyển sang tuần khác bằng các nút ở trên." : "Thêm lịch hằng tuần ở bên trái."}
+            />
           ) : (
             <ul className="divide-y">
               {meetings.map((o) => {
@@ -403,7 +568,11 @@ export function ScheduleTab({ classId, onChange }: { classId: string; onChange?:
                 const held = o.session_id !== null;
                 return (
                   <li key={key} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-2.5 text-sm">
-                    <div className="min-w-0 flex-1">
+                    <button
+                      type="button"
+                      onClick={() => setViewing(o)}
+                      className="-mx-2 min-w-0 flex-1 rounded-md px-2 py-1 text-left transition-colors hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    >
                       <div className="flex flex-wrap items-center gap-2">
                         <span className={cn("font-medium", o.cancelled && "text-muted-foreground line-through")}>
                           {formatDay(localDay(o.start))}
@@ -414,7 +583,7 @@ export function ScheduleTab({ classId, onChange }: { classId: string; onChange?:
                         {o.moved && <Badge variant="warning">Dời từ {formatDay(o.occurrence_date)}</Badge>}
                       </div>
                       {o.note && <p className="text-xs text-muted-foreground">{o.note}</p>}
-                    </div>
+                    </button>
                     {!held && (
                       <div className="flex gap-1">
                         {o.exception_id !== null ? (
@@ -464,6 +633,7 @@ export function ScheduleTab({ classId, onChange }: { classId: string; onChange?:
           )}
         </CardContent>
       </Card>
+      <MeetingDialog o={viewing} now={now} onClose={() => setViewing(null)} />
       <MoveDialog
         o={moving}
         onClose={() => setMoving(null)}
