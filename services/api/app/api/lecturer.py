@@ -259,7 +259,9 @@ def list_sessions(class_id: int, db: DB, user: LecturerUser) -> list[ClassSessio
 @router.post("/classes/{class_id}/sessions", response_model=SessionOut, status_code=201)
 def open_session(class_id: int, body: SessionCreate, db: DB, user: LecturerUser) -> ClassSession:
     cls = class_for(db, user, class_id)
-    return session_service.open_session(db, user, cls, body.late_after_minutes)
+    return session_service.open_session(
+        db, user, cls, body.late_after_minutes, body.schedule_id, body.occurrence_date
+    )
 
 
 @router.get("/classes/{class_id}/report.xlsx")

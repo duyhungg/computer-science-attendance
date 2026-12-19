@@ -8,17 +8,19 @@ from __future__ import annotations
 
 import io
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.core.errors import bad_request, conflict
+from app.core.errors import bad_request, conflict, not_found
 from app.models import (
     AttendanceRecord,
     AttendanceRound,
     Class,
+    ClassSchedule,
     ClassSession,
     Detection,
     FaceProfile,
@@ -31,7 +33,7 @@ from app.models import (
     SuggestionStatus,
     User,
 )
-from app.services import attendance_service, recognition
+from app.services import attendance_service, recognition, schedule_service
 from app.services.audit import audit
 from app.storage import get_storage
 from face_ai import Decision
@@ -40,19 +42,73 @@ from face_ai import Decision
 
 
 def open_session(
-    db: Session, user: User, cls: Class, late_after_minutes: int | None
+    db: Session,
+    user: User,
+    cls: Class,
+    late_after_minutes: int | None,
+    schedule_id: int | None = None,
+    occurrence_date: date | None = None,
 ) -> ClassSession:
+    """Start an ad-hoc session now, or a timetable meeting (ADR 0004).
+
+    A timetable meeting starts at its scheduled time whenever the lecturer presses start, so
+    the late grace period counts from the timetable, and it can be opened only once.
+    """
     sess = ClassSession(
         class_id=cls.id,
         late_after_minutes=late_after_minutes
         if late_after_minutes is not None
         else cls.late_after_minutes,
-        started_at=datetime.now(UTC),
+        started_at=schedule_service.now(),
         status=SessionStatus.OPEN,
     )
+    if (schedule_id is None) != (occurrence_date is None):
+        raise bad_request("Cần cả lịch học và ngày của buổi")
+    if schedule_id is not None and occurrence_date is not None:
+        sched = db.get(ClassSchedule, schedule_id)
+        if sched is None or sched.class_id != cls.id:
+            raise not_found("Không tìm thấy lịch học")
+        occ = schedule_service.meeting(db, sched, occurrence_date)
+        if occ is None:
+            raise bad_request("Ngày này không có buổi học theo lịch")
+        if occ.cancelled:
+            raise conflict("Buổi này đã được đánh dấu nghỉ")
+        existing = db.scalar(
+            select(ClassSession.id).where(
+                ClassSession.schedule_id == sched.id,
+                ClassSession.occurrence_date == occurrence_date,
+            )
+        )
+        if existing is not None:
+            raise conflict("Buổi này đã được mở rồi")
+        early = schedule_service.open_early()
+        if not (occ.start - early <= schedule_service.now() <= occ.end):
+            minutes = int(early.total_seconds() // 60)
+            raise bad_request(
+                f"Chỉ bắt đầu được buổi theo lịch từ {minutes} phút trước giờ học đến hết giờ; "
+                "ngoài khung này hãy mở buổi đột xuất"
+            )
+        sess.started_at = occ.start
+        sess.scheduled_end = occ.end
+        sess.room = occ.room
+        sess.schedule_id = sched.id
+        sess.occurrence_date = occurrence_date
     db.add(sess)
-    db.flush()
-    audit(db, user.id, "open", "session", sess.id)
+    try:
+        db.flush()
+    except IntegrityError as exc:  # the same meeting opened twice at once
+        db.rollback()
+        raise conflict("Buổi này đã được mở rồi") from exc
+    audit(
+        db,
+        user.id,
+        "open",
+        "session",
+        sess.id,
+        after={"schedule_id": sess.schedule_id, "occurrence_date": str(occurrence_date)}
+        if sess.schedule_id
+        else None,
+    )
     db.commit()
     db.refresh(sess)
     return sess

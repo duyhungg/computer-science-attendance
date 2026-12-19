@@ -56,6 +56,8 @@ class Settings(BaseSettings):
 
     # Times are stored in UTC and shown (reports, UI) in this zone.
     display_timezone: str = "Asia/Ho_Chi_Minh"
+    # A timetable meeting can be started this long before its scheduled start (ADR 0004).
+    schedule_open_early_minutes: int = 30
 
     # Rate limits: "<count>/<seconds>"
     rate_login_per_ip: str = "30/60"

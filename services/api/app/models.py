@@ -1,18 +1,21 @@
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, time
 from enum import StrEnum
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     JSON,
     Boolean,
+    CheckConstraint,
     Date,
     DateTime,
     Float,
     ForeignKey,
     Integer,
+    SmallInteger,
     String,
+    Time,
     UniqueConstraint,
     func,
 )
@@ -133,14 +136,67 @@ class FaceProfile(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
-class ClassSession(Base):
-    __tablename__ = "sessions"
+class ClassSchedule(Base):
+    """A weekly timetable slot, in local wall-clock time (ADR 0004)."""
+
+    __tablename__ = "class_schedules"
+    __table_args__ = (
+        CheckConstraint("weekday BETWEEN 0 AND 6", name="ck_class_schedules_weekday"),
+        CheckConstraint("end_time > start_time", name="ck_class_schedules_times"),
+    )
     id: Mapped[int] = mapped_column(primary_key=True)
     class_id: Mapped[int] = mapped_column(ForeignKey("classes.id", ondelete="CASCADE"), index=True)
+    weekday: Mapped[int] = mapped_column(SmallInteger)  # 0 = Monday ... 6 = Sunday
+    start_time: Mapped[time] = mapped_column(Time)
+    end_time: Mapped[time] = mapped_column(Time)
+    room: Mapped[str | None] = mapped_column(String(50))
+    valid_from: Mapped[date] = mapped_column(Date)
+    valid_to: Mapped[date] = mapped_column(Date)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+    exceptions: Mapped[list[ScheduleException]] = relationship(
+        back_populates="schedule", cascade="all, delete-orphan", passive_deletes=True
+    )
+
+
+class ScheduleException(Base):
+    """One regular meeting cancelled or moved (date / time / room)."""
+
+    __tablename__ = "schedule_exceptions"
+    __table_args__ = (UniqueConstraint("schedule_id", "on_date"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    schedule_id: Mapped[int] = mapped_column(
+        ForeignKey("class_schedules.id", ondelete="CASCADE"), index=True
+    )
+    on_date: Mapped[date] = mapped_column(Date)
+    kind: Mapped[str] = mapped_column(String(20))  # cancelled | moved
+    new_date: Mapped[date | None] = mapped_column(Date)
+    new_start: Mapped[time | None] = mapped_column(Time)
+    new_end: Mapped[time | None] = mapped_column(Time)
+    new_room: Mapped[str | None] = mapped_column(String(50))
+    note: Mapped[str | None] = mapped_column(String(255))
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+    schedule: Mapped[ClassSchedule] = relationship(back_populates="exceptions")
+
+
+class ClassSession(Base):
+    __tablename__ = "sessions"
+    # One session per timetable meeting; ad-hoc sessions have no schedule (NULLs are distinct).
+    __table_args__ = (UniqueConstraint("schedule_id", "occurrence_date"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    class_id: Mapped[int] = mapped_column(ForeignKey("classes.id", ondelete="CASCADE"), index=True)
+    # For a timetable meeting: its scheduled start (the late rule counts from it, ADR 0004).
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     late_after_minutes: Mapped[int] = mapped_column(Integer, default=10)
     status: Mapped[str] = mapped_column(String(20), default=SessionStatus.OPEN)
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    schedule_id: Mapped[int | None] = mapped_column(
+        ForeignKey("class_schedules.id", ondelete="SET NULL"), index=True
+    )
+    occurrence_date: Mapped[date | None] = mapped_column(Date)  # the meeting's regular date
+    scheduled_end: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    room: Mapped[str | None] = mapped_column(String(50))
 
     rounds: Mapped[list[AttendanceRound]] = relationship(
         back_populates="session", order_by="AttendanceRound.round_no"

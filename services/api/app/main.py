@@ -2,7 +2,7 @@ from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
-from app.api import admin, auth, lecturer, student
+from app.api import admin, auth, lecturer, schedule, student
 from app.core.config import get_settings
 from app.core.db import get_engine
 
@@ -21,6 +21,7 @@ def create_app() -> FastAPI:
     api.include_router(auth.router)
     api.include_router(admin.router)
     api.include_router(lecturer.router)
+    api.include_router(schedule.router)
     api.include_router(student.router)
     app.include_router(api)
 

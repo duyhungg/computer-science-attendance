@@ -2,6 +2,7 @@
 
 import {
   ArrowLeftIcon,
+  CalendarClockIcon,
   CalendarIcon,
   ChartColumnIcon,
   ChevronRightIcon,
@@ -17,6 +18,7 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { AddStudentDialog } from "@/components/AddStudentDialog";
+import { ScheduleTab, startMeeting } from "@/components/schedule";
 import { EmptyState, ErrorAlert, PageHeader, StatTile } from "@/components/app";
 import { AbsenceRanking, SessionTrendChart, StatusBar } from "@/components/charts";
 import { Shell } from "@/components/Shell";
@@ -30,9 +32,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api, downloadFile } from "@/lib/api";
 import { STATUS_ORDER, attendanceRate, formatTime } from "@/lib/labels";
-import type { ClassOut, ClassStats, RosterEntry, SessionOut } from "@/lib/types";
+import type { ClassOut, ClassStats, Occurrence, RosterEntry, SessionOut } from "@/lib/types";
 
-const TABS = ["overview", "sessions", "students"];
+const TABS = ["overview", "sessions", "students", "schedule"];
 
 function ClassDetail({ classId, initialTab }: { classId: string; initialTab: string }) {
   const router = useRouter();
@@ -63,7 +65,10 @@ function ClassDetail({ classId, initialTab }: { classId: string; initialTab: str
   async function openSession() {
     setOpening(true);
     try {
-      const s = await api<SessionOut>(`/classes/${classId}/sessions`, { method: "POST", body: "{}" });
+      // A timetable meeting in its start window is opened as that meeting (late rule from its
+      // scheduled start, ADR 0004); otherwise the session is ad hoc.
+      const due = (await api<Occurrence[]>(`/classes/${classId}/occurrences`)).find((o) => o.can_open);
+      const s = due ? await startMeeting(due) : await api<SessionOut>(`/classes/${classId}/sessions`, { method: "POST", body: "{}" });
       router.push(`/lecturer/sessions/${s.id}`);
     } catch (e) {
       toast.error((e as Error).message);
@@ -169,7 +174,7 @@ function ClassDetail({ classId, initialTab }: { classId: string; initialTab: str
       </div>
 
       <Tabs defaultValue={initialTab}>
-        <TabsList>
+        <TabsList className="max-w-full justify-start overflow-x-auto">
           <TabsTrigger value="overview">
             <ChartColumnIcon /> Tổng quan
           </TabsTrigger>
@@ -178,6 +183,9 @@ function ClassDetail({ classId, initialTab }: { classId: string; initialTab: str
           </TabsTrigger>
           <TabsTrigger value="students">
             <UsersIcon /> Sinh viên
+          </TabsTrigger>
+          <TabsTrigger value="schedule">
+            <CalendarClockIcon /> Lịch học
           </TabsTrigger>
         </TabsList>
 
@@ -306,6 +314,9 @@ function ClassDetail({ classId, initialTab }: { classId: string; initialTab: str
               {filtered.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">Không tìm thấy sinh viên.</p>}
             </CardContent>
           </Card>
+        </TabsContent>
+        <TabsContent value="schedule">
+          <ScheduleTab classId={classId} />
         </TabsContent>
       </Tabs>
     </>

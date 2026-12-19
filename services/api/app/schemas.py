@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date, datetime, time
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
@@ -105,6 +105,9 @@ class RosterEntry(StudentOut):
 # ---- sessions & rounds
 class SessionCreate(BaseModel):
     late_after_minutes: int | None = Field(default=None, ge=0, le=120)
+    # Start a timetable meeting (both or neither); without them the session is ad hoc.
+    schedule_id: int | None = None
+    occurrence_date: date | None = None
 
 
 class RoundOut(ORM):
@@ -122,6 +125,10 @@ class SessionOut(ORM):
     late_after_minutes: int
     status: str
     closed_at: datetime | None
+    schedule_id: int | None = None
+    occurrence_date: date | None = None
+    scheduled_end: datetime | None = None
+    room: str | None = None
     rounds: list[RoundOut] = []
 
 
@@ -322,3 +329,64 @@ class ClassStats(BaseModel):
 
 
 AddStudentsIn.model_rebuild()
+
+
+class ScheduleIn(BaseModel):
+    weekday: int = Field(ge=0, le=6, description="0 = Thứ 2 ... 6 = Chủ nhật")
+    start_time: time
+    end_time: time
+    room: str | None = Field(default=None, max_length=50)
+    valid_from: date | None = None  # default: today
+    valid_to: date | None = None  # default: the class's semester end
+
+
+class ScheduleOut(ORM):
+    id: int
+    class_id: int
+    weekday: int
+    start_time: time
+    end_time: time
+    room: str | None
+    valid_from: date
+    valid_to: date
+
+
+class ScheduleExceptionIn(BaseModel):
+    on_date: date  # the regular date of the meeting
+    kind: str = Field(pattern="^(cancelled|moved)$")
+    new_date: date | None = None
+    new_start: time | None = None
+    new_end: time | None = None
+    new_room: str | None = Field(default=None, max_length=50)
+    note: str | None = Field(default=None, max_length=255)
+
+
+class ScheduleExceptionOut(ORM):
+    id: int
+    schedule_id: int
+    on_date: date
+    kind: str
+    new_date: date | None
+    new_start: time | None
+    new_end: time | None
+    new_room: str | None
+    note: str | None
+
+
+class OccurrenceOut(BaseModel):
+    class_id: int
+    class_name: str
+    course_code: str
+    schedule_id: int
+    occurrence_date: date
+    start: datetime
+    end: datetime
+    room: str | None
+    cancelled: bool
+    moved: bool
+    exception_id: int | None
+    note: str | None
+    opens_at: datetime  # start - SCHEDULE_OPEN_EARLY_MINUTES
+    can_open: bool  # inside the start window now
+    session_id: int | None
+    session_status: str | None

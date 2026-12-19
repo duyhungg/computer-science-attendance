@@ -82,3 +82,23 @@ export function attendanceRate(c: Record<string, number>): number | null {
   if (!total) return null;
   return ((c.present ?? 0) + (c.late ?? 0) + (c.excused ?? 0) + (c.left_early ?? 0)) / total;
 }
+
+/** 0 = Monday ... 6 = Sunday, as the API (Python's weekday()). */
+export const WEEKDAY_LABEL = ["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ nhật"];
+
+/** "18:00:00" -> "18:00" (timetable times are already local wall-clock times). */
+export function hhmm(t: string | null | undefined): string {
+  return t ? t.slice(0, 5) : "";
+}
+
+/** A local calendar date "2027-01-05" -> "Thứ 3, 05/01". */
+export function formatDay(day: string): string {
+  const [y, m, d] = day.split("-").map(Number);
+  const wd = (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7;
+  return `${WEEKDAY_LABEL[wd]}, ${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}`;
+}
+
+/** Local date (Asia/Ho_Chi_Minh) of an instant, as "YYYY-MM-DD". */
+export function localDay(iso: string): string {
+  return new Date(iso).toLocaleDateString("en-CA", { timeZone: TZ });
+}

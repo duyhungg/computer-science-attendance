@@ -39,6 +39,7 @@ Thêm thư viện mới: ghi lý do trong mô tả PR. Đổi một dòng trong 
 ## 4. Nghiệp vụ điểm danh nhiều lượt (BẮT BUỘC tuân thủ)
 
 - `session` = một buổi học; `attendance_round` = một lượt điểm danh trong buổi (`round_no` 1, 2, 3...).
+- Lịch học hằng tuần (`class_schedules`, nghỉ/dời ở `schedule_exceptions`) lưu theo giờ địa phương; buổi mở từ lịch có `started_at` = giờ bắt đầu theo lịch, mỗi buổi theo lịch mở một lần; không tự tạo hay tự chốt buổi từ lịch (ADR 0004).
 - Ảnh (`session_photos`) luôn thuộc **một round**, không gắn thẳng vào session.
 - `round_marks(round_id, student_id, seen, method)` lưu ai được nhìn thấy ở lượt nào.
 - `attendance_records` là kết quả cuối của buổi, **luôn tính lại** từ `round_marks` + chỉnh sửa tay, không ghi đè trực tiếp từ AI:

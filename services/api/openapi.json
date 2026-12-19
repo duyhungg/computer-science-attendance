@@ -1616,6 +1616,367 @@
     }
    }
   },
+  "/api/v1/classes/{class_id}/schedules": {
+   "get": {
+    "tags": [
+     "schedule"
+    ],
+    "summary": "List Schedules",
+    "operationId": "list_schedules_api_v1_classes__class_id__schedules_get",
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "class_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Class Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/ScheduleOut"
+         },
+         "title": "Response List Schedules Api V1 Classes  Class Id  Schedules Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "schedule"
+    ],
+    "summary": "Create Schedule",
+    "operationId": "create_schedule_api_v1_classes__class_id__schedules_post",
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "class_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Class Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ScheduleIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ScheduleOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/schedules/{schedule_id}": {
+   "delete": {
+    "tags": [
+     "schedule"
+    ],
+    "summary": "Delete Schedule",
+    "operationId": "delete_schedule_api_v1_schedules__schedule_id__delete",
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "schedule_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Schedule Id"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/schedules/{schedule_id}/exceptions": {
+   "put": {
+    "tags": [
+     "schedule"
+    ],
+    "summary": "Set Exception",
+    "description": "Cancel or move the meeting of `on_date` (replaces an earlier change of it).",
+    "operationId": "set_exception_api_v1_schedules__schedule_id__exceptions_put",
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "schedule_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Schedule Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ScheduleExceptionIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ScheduleExceptionOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/schedule-exceptions/{exception_id}": {
+   "delete": {
+    "tags": [
+     "schedule"
+    ],
+    "summary": "Delete Exception",
+    "operationId": "delete_exception_api_v1_schedule_exceptions__exception_id__delete",
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "exception_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Exception Id"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/classes/{class_id}/occurrences": {
+   "get": {
+    "tags": [
+     "schedule"
+    ],
+    "summary": "Class Occurrences",
+    "description": "Meetings in a range of local dates (default: today and the next 4 weeks).",
+    "operationId": "class_occurrences_api_v1_classes__class_id__occurrences_get",
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "class_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Class Id"
+      }
+     },
+     {
+      "name": "from",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "From"
+      }
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "To"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/OccurrenceOut"
+         },
+         "title": "Response Class Occurrences Api V1 Classes  Class Id  Occurrences Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/schedule/today": {
+   "get": {
+    "tags": [
+     "schedule"
+    ],
+    "summary": "Today",
+    "description": "Today's meetings of the signed-in lecturer's classes.",
+    "operationId": "today_api_v1_schedule_today_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/OccurrenceOut"
+         },
+         "type": "array",
+         "title": "Response Today Api V1 Schedule Today Get"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ]
+   }
+  },
   "/api/v1/students/me/consent": {
    "get": {
     "tags": [
@@ -2867,6 +3228,133 @@
     ],
     "title": "MyAttendanceRow"
    },
+   "OccurrenceOut": {
+    "properties": {
+     "class_id": {
+      "type": "integer",
+      "title": "Class Id"
+     },
+     "class_name": {
+      "type": "string",
+      "title": "Class Name"
+     },
+     "course_code": {
+      "type": "string",
+      "title": "Course Code"
+     },
+     "schedule_id": {
+      "type": "integer",
+      "title": "Schedule Id"
+     },
+     "occurrence_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Occurrence Date"
+     },
+     "start": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Start"
+     },
+     "end": {
+      "type": "string",
+      "format": "date-time",
+      "title": "End"
+     },
+     "room": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Room"
+     },
+     "cancelled": {
+      "type": "boolean",
+      "title": "Cancelled"
+     },
+     "moved": {
+      "type": "boolean",
+      "title": "Moved"
+     },
+     "exception_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Exception Id"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "opens_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Opens At"
+     },
+     "can_open": {
+      "type": "boolean",
+      "title": "Can Open"
+     },
+     "session_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Session Id"
+     },
+     "session_status": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Session Status"
+     }
+    },
+    "type": "object",
+    "required": [
+     "class_id",
+     "class_name",
+     "course_code",
+     "schedule_id",
+     "occurrence_date",
+     "start",
+     "end",
+     "room",
+     "cancelled",
+     "moved",
+     "exception_id",
+     "note",
+     "opens_at",
+     "can_open",
+     "session_id",
+     "session_status"
+    ],
+    "title": "OccurrenceOut"
+   },
    "PhotoOut": {
     "properties": {
      "id": {
@@ -3219,6 +3707,301 @@
     ],
     "title": "RoundResult"
    },
+   "ScheduleExceptionIn": {
+    "properties": {
+     "on_date": {
+      "type": "string",
+      "format": "date",
+      "title": "On Date"
+     },
+     "kind": {
+      "type": "string",
+      "pattern": "^(cancelled|moved)$",
+      "title": "Kind"
+     },
+     "new_date": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "New Date"
+     },
+     "new_start": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "New Start"
+     },
+     "new_end": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "New End"
+     },
+     "new_room": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 50
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "New Room"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 255
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     }
+    },
+    "type": "object",
+    "required": [
+     "on_date",
+     "kind"
+    ],
+    "title": "ScheduleExceptionIn"
+   },
+   "ScheduleExceptionOut": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "schedule_id": {
+      "type": "integer",
+      "title": "Schedule Id"
+     },
+     "on_date": {
+      "type": "string",
+      "format": "date",
+      "title": "On Date"
+     },
+     "kind": {
+      "type": "string",
+      "title": "Kind"
+     },
+     "new_date": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "New Date"
+     },
+     "new_start": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "New Start"
+     },
+     "new_end": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "New End"
+     },
+     "new_room": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "New Room"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "schedule_id",
+     "on_date",
+     "kind",
+     "new_date",
+     "new_start",
+     "new_end",
+     "new_room",
+     "note"
+    ],
+    "title": "ScheduleExceptionOut"
+   },
+   "ScheduleIn": {
+    "properties": {
+     "weekday": {
+      "type": "integer",
+      "maximum": 6.0,
+      "minimum": 0.0,
+      "title": "Weekday",
+      "description": "0 = Thứ 2 ... 6 = Chủ nhật"
+     },
+     "start_time": {
+      "type": "string",
+      "format": "time",
+      "title": "Start Time"
+     },
+     "end_time": {
+      "type": "string",
+      "format": "time",
+      "title": "End Time"
+     },
+     "room": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 50
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Room"
+     },
+     "valid_from": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Valid From"
+     },
+     "valid_to": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Valid To"
+     }
+    },
+    "type": "object",
+    "required": [
+     "weekday",
+     "start_time",
+     "end_time"
+    ],
+    "title": "ScheduleIn"
+   },
+   "ScheduleOut": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "class_id": {
+      "type": "integer",
+      "title": "Class Id"
+     },
+     "weekday": {
+      "type": "integer",
+      "title": "Weekday"
+     },
+     "start_time": {
+      "type": "string",
+      "format": "time",
+      "title": "Start Time"
+     },
+     "end_time": {
+      "type": "string",
+      "format": "time",
+      "title": "End Time"
+     },
+     "room": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Room"
+     },
+     "valid_from": {
+      "type": "string",
+      "format": "date",
+      "title": "Valid From"
+     },
+     "valid_to": {
+      "type": "string",
+      "format": "date",
+      "title": "Valid To"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "class_id",
+     "weekday",
+     "start_time",
+     "end_time",
+     "room",
+     "valid_from",
+     "valid_to"
+    ],
+    "title": "ScheduleOut"
+   },
    "SessionCreate": {
     "properties": {
      "late_after_minutes": {
@@ -3233,6 +4016,29 @@
        }
       ],
       "title": "Late After Minutes"
+     },
+     "schedule_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Schedule Id"
+     },
+     "occurrence_date": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Occurrence Date"
      }
     },
     "type": "object",
@@ -3272,6 +4078,52 @@
        }
       ],
       "title": "Closed At"
+     },
+     "schedule_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Schedule Id"
+     },
+     "occurrence_date": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Occurrence Date"
+     },
+     "scheduled_end": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Scheduled End"
+     },
+     "room": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Room"
      },
      "rounds": {
       "items": {
