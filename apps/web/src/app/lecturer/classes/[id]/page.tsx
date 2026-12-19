@@ -10,7 +10,6 @@ import {
   PlayIcon,
   ScanFaceIcon,
   SearchIcon,
-  TriangleAlertIcon,
   UsersIcon,
 } from "lucide-react";
 import Link from "next/link";
@@ -18,6 +17,7 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { AddStudentDialog } from "@/components/AddStudentDialog";
+import { MissingFaceAlert } from "@/components/MissingFaceAlert";
 import { ScheduleTab, startMeeting } from "@/components/schedule";
 import { EmptyState, ErrorAlert, PageHeader, StatTile } from "@/components/app";
 import { AbsenceRanking, SessionTrendChart, StatusBar } from "@/components/charts";
@@ -150,15 +150,7 @@ function ClassDetail({ classId, initialTab }: { classId: string; initialTab: str
           </AlertDescription>
         </Alert>
       )}
-      {missingFace.length > 0 && (
-        <Alert variant="warning">
-          <TriangleAlertIcon />
-          <AlertTitle>{missingFace.length} sinh viên chưa đăng ký khuôn mặt</AlertTitle>
-          <AlertDescription>
-            <p>Những sinh viên này sẽ cần điểm danh tay cho đến khi đăng ký: {missingFace.map((s) => s.student_code).join(", ")}</p>
-          </AlertDescription>
-        </Alert>
-      )}
+      <MissingFaceAlert students={missingFace} />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatTile label="Sinh viên" value={roster.length} icon={UsersIcon} />
