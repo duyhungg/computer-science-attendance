@@ -115,7 +115,7 @@ export function Shell({
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
               <DropdownMenuItem onSelect={() => router.push("/account/password")}>
-                <KeyRoundIcon /> Đổi mật khẩu
+                <KeyRoundIcon /> Tài khoản & bảo mật
               </DropdownMenuItem>
               <DropdownMenuItem
                 onSelect={() => {

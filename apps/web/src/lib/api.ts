@@ -126,3 +126,26 @@ export function csvCell(v: string): string {
   const safe = /^[=+\-@\t\r]/.test(v) ? `'${v}` : v;
   return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
+
+/** Public: which sign-in methods are enabled. */
+export async function authProviders(): Promise<{ google_client_id?: string | null }> {
+  const r = await fetch(`${BASE}/auth/providers`);
+  return r.ok ? ((await r.json()) as { google_client_id?: string | null }) : {};
+}
+
+export async function loginWithGoogle(credential: string): Promise<void> {
+  const r = await fetch(`${BASE}/auth/google`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ credential }),
+  });
+  if (!r.ok) {
+    const data: unknown = await r.json().catch(() => null);
+    throw new ApiError(r.status, errorMessage(data, r.status));
+  }
+  saveTokens((await r.json()) as TokenPair);
+}
+
+export async function linkGoogle(credential: string): Promise<void> {
+  saveTokens(await api<TokenPair>("/auth/google/link", { method: "POST", body: JSON.stringify({ credential }) }));
+}

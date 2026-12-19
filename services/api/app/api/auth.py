@@ -11,7 +11,15 @@ from app.core.deps import DB, CurrentUser
 from app.core.errors import bad_request
 from app.core.security import create_token, decode_token, hash_password, verify_password
 from app.models import Student, User
-from app.schemas import ChangePasswordIn, MeOut, RefreshIn, TokenPair
+from app.schemas import (
+    AuthProvidersOut,
+    ChangePasswordIn,
+    GoogleCredentialIn,
+    MeOut,
+    RefreshIn,
+    TokenPair,
+)
+from app.services import google_auth
 from app.services.audit import audit
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -41,6 +49,37 @@ def login(
     if user is None or not user.is_active or not verify_password(form.password, user.password_hash):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Sai tài khoản hoặc mật khẩu")
     return _tokens(user)
+
+
+@router.get("/providers", response_model=AuthProvidersOut)
+def providers() -> AuthProvidersOut:
+    """Which sign-in methods the login page should show (the Google client id is public)."""
+    return AuthProvidersOut(google_client_id=get_settings().google_client_id or None)
+
+
+def _google_identity(credential: str) -> google_auth.GoogleIdentity:
+    try:
+        return google_auth.verify_token(credential)
+    except google_auth.InvalidGoogleToken as exc:
+        raise HTTPException(
+            status.HTTP_401_UNAUTHORIZED, "Đăng nhập Google không hợp lệ, vui lòng thử lại"
+        ) from exc
+
+
+@router.post("/google", response_model=TokenPair)
+def login_google(body: GoogleCredentialIn, request: Request, db: DB) -> TokenPair:
+    ratelimit.check("login-ip", ratelimit.client_ip(request), get_settings().rate_login_per_ip)
+    user = google_auth.sign_in(db, _google_identity(body.credential))
+    db.commit()
+    return _tokens(user)
+
+
+@router.post("/google/link", response_model=TokenPair)
+def link_google(body: GoogleCredentialIn, db: DB, user: CurrentUser) -> TokenPair:
+    """Link the signed-in account to a Google account (needed for personal Gmail)."""
+    google_auth.link(db, user, _google_identity(body.credential))
+    db.commit()
+    return _tokens(user)  # token_version may have changed: hand out fresh tokens
 
 
 @router.post("/refresh", response_model=TokenPair)
@@ -82,4 +121,5 @@ def me(user: CurrentUser, db: DB) -> MeOut:
         student_id=student.id if student else None,
         student_code=student.student_code if student else None,
         must_change_password=user.must_change_password,
+        google_linked=user.google_sub is not None,
     )

@@ -46,6 +46,116 @@
     }
    }
   },
+  "/api/v1/auth/providers": {
+   "get": {
+    "tags": [
+     "auth"
+    ],
+    "summary": "Providers",
+    "description": "Which sign-in methods the login page should show (the Google client id is public).",
+    "operationId": "providers_api_v1_auth_providers_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AuthProvidersOut"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/auth/google": {
+   "post": {
+    "tags": [
+     "auth"
+    ],
+    "summary": "Login Google",
+    "operationId": "login_google_api_v1_auth_google_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/GoogleCredentialIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TokenPair"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/auth/google/link": {
+   "post": {
+    "tags": [
+     "auth"
+    ],
+    "summary": "Link Google",
+    "description": "Link the signed-in account to a Google account (needed for personal Gmail).",
+    "operationId": "link_google_api_v1_auth_google_link_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/GoogleCredentialIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TokenPair"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ]
+   }
+  },
   "/api/v1/auth/refresh": {
    "post": {
     "tags": [
@@ -1778,6 +1888,23 @@
     ],
     "title": "AttendanceRow"
    },
+   "AuthProvidersOut": {
+    "properties": {
+     "google_client_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Google Client Id"
+     }
+    },
+    "type": "object",
+    "title": "AuthProvidersOut"
+   },
    "Body_enroll_face_api_v1_students_me_face_enrollment_post": {
     "properties": {
      "files": {
@@ -2255,6 +2382,21 @@
     ],
     "title": "EnrollmentStatus"
    },
+   "GoogleCredentialIn": {
+    "properties": {
+     "credential": {
+      "type": "string",
+      "maxLength": 4096,
+      "minLength": 20,
+      "title": "Credential"
+     }
+    },
+    "type": "object",
+    "required": [
+     "credential"
+    ],
+    "title": "GoogleCredentialIn"
+   },
    "HTTPValidationError": {
     "properties": {
      "detail": {
@@ -2346,6 +2488,11 @@
      "must_change_password": {
       "type": "boolean",
       "title": "Must Change Password",
+      "default": false
+     },
+     "google_linked": {
+      "type": "boolean",
+      "title": "Google Linked",
       "default": false
      }
     },

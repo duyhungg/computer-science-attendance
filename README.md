@@ -69,4 +69,5 @@ cd services/ai && pytest       # 8 test matching
 - Trọng số InsightFace `buffalo_l` chỉ dùng cho mục đích phi thương mại.
 - Tài khoản sinh viên tạo từ file Excel có mật khẩu tạm; sinh viên phải đổi mật khẩu ở lần đăng nhập đầu (đổi mật khẩu sẽ thu hồi mọi refresh token cũ).
 - Rate limit đăng nhập tính theo IP thật của client (uvicorn tin `X-Forwarded-For` từ Caddy) **và** theo tài khoản; chỉnh bằng `RATE_*` trong `.env`.
+- Đăng nhập Google (tùy chọn): tạo OAuth client ID loại *Web application* trong Google Cloud Console, thêm *Authorized JavaScript origin* `https://<DOMAIN>`, rồi đặt `GOOGLE_CLIENT_ID` (và `GOOGLE_STUDENT_DOMAINS` nếu trường dùng Google Workspace với email `<mssv>@domain`). Hệ thống không tự tạo tài khoản: Google chỉ mở tài khoản đã có, khớp theo Google đã liên kết, email giảng viên, hoặc MSSV trong email trường; Gmail cá nhân phải liên kết một lần ở trang *Tài khoản & bảo mật*.
 - Ngưỡng `MATCH_THRESHOLD_HIGH/LOW` phải chỉnh lại bằng `eval/run.py` trên ảnh lớp thật trước khi dùng chính thức.

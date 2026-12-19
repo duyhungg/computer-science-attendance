@@ -1,18 +1,70 @@
 "use client";
 
-import { KeyRoundIcon, Loader2Icon } from "lucide-react";
+import { CheckCircle2Icon, KeyRoundIcon, Loader2Icon } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ErrorAlert, PageHeader } from "@/components/app";
+import { GoogleButton } from "@/components/GoogleButton";
 import { Shell } from "@/components/Shell";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { changePassword } from "@/lib/api";
+import { authProviders, changePassword, linkGoogle } from "@/lib/api";
 import type { Me } from "@/lib/types";
+
+function GoogleLink({ me }: { me: Me }) {
+  const router = useRouter();
+  const [clientId, setClientId] = useState<string | null>(null);
+  const [linked, setLinked] = useState(me.google_linked);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    authProviders()
+      .then((p) => setClientId(p.google_client_id ?? null))
+      .catch(() => setClientId(null));
+  }, []);
+
+  const onCredential = useCallback(
+    async (credential: string) => {
+      setError(null);
+      try {
+        await linkGoogle(credential);
+        setLinked(true);
+        toast.success("Đã liên kết tài khoản Google");
+        if (me.must_change_password) router.replace(me.role === "student" ? "/student" : "/lecturer");
+      } catch (err) {
+        setError((err as Error).message);
+      }
+    },
+    [me.must_change_password, me.role, router],
+  );
+
+  if (!clientId) return null;
+  return (
+    <Card className="max-w-md">
+      <CardHeader>
+        <CardTitle>Đăng nhập bằng Google</CardTitle>
+        <CardDescription>
+          {linked
+            ? "Tài khoản đã liên kết với Google. Bạn có thể chọn “Đăng nhập với Google” ở trang đăng nhập."
+            : "Liên kết một lần với Gmail cá nhân hoặc email trường để lần sau đăng nhập không cần mật khẩu."}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {linked ? (
+          <p className="flex items-center gap-2 text-sm font-medium text-emerald-700 dark:text-emerald-400">
+            <CheckCircle2Icon className="size-4" /> Đã liên kết
+          </p>
+        ) : (
+          <GoogleButton clientId={clientId} onCredential={onCredential} text="continue_with" />
+        )}
+        <ErrorAlert error={error} />
+      </CardContent>
+    </Card>
+  );
+}
 
 function ChangePassword({ me }: { me: Me }) {
   const router = useRouter();
@@ -41,12 +93,13 @@ function ChangePassword({ me }: { me: Me }) {
 
   return (
     <>
-      <PageHeader title="Đổi mật khẩu" description="Mật khẩu mới có hiệu lực ngay; các thiết bị khác sẽ phải đăng nhập lại." />
+      <PageHeader title="Tài khoản & bảo mật" description="Mật khẩu mới có hiệu lực ngay; các thiết bị khác sẽ phải đăng nhập lại." />
       {me.must_change_password && (
         <Alert variant="info">
           <KeyRoundIcon />
           <AlertDescription>
-            Tài khoản của bạn đang dùng mật khẩu được cấp sẵn. Hãy đặt mật khẩu riêng trước khi tiếp tục.
+            Tài khoản của bạn đang dùng mật khẩu được cấp sẵn. Hãy đặt mật khẩu riêng, hoặc liên kết Google ở
+            bên dưới (mật khẩu cấp sẵn sẽ bị vô hiệu), trước khi tiếp tục.
           </AlertDescription>
         </Alert>
       )}
@@ -73,6 +126,7 @@ function ChangePassword({ me }: { me: Me }) {
           </form>
         </CardContent>
       </Card>
+      <GoogleLink me={me} />
     </>
   );
 }

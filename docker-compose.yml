@@ -22,6 +22,9 @@ x-api-env: &api-env
   RETENTION_DAYS_AFTER_SEMESTER: ${RETENTION_DAYS_AFTER_SEMESTER:-30}
   CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
   DISPLAY_TIMEZONE: ${DISPLAY_TIMEZONE:-Asia/Ho_Chi_Minh}
+  # Sign in with Google: empty client id = button hidden.
+  GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+  GOOGLE_STUDENT_DOMAINS: ${GOOGLE_STUDENT_DOMAINS:-}
 
 services:
   postgres:

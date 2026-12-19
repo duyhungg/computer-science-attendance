@@ -20,6 +20,8 @@ dependencies = [
   "openpyxl>=3.1",
   "xlrd>=2.0",
   "pillow-heif>=0.18",
+  # Verifies "Sign in with Google" ID tokens (signature, audience, expiry) against Google keys.
+  "google-auth[requests]>=2.30",
 ]
 
 [project.optional-dependencies]

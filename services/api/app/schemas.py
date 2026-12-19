@@ -30,6 +30,16 @@ class MeOut(UserOut):
     student_id: int | None = None
     student_code: str | None = None
     must_change_password: bool = False
+    google_linked: bool = False
+
+
+class GoogleCredentialIn(BaseModel):
+    # The ID token returned by Google Identity Services ("credential").
+    credential: str = Field(min_length=20, max_length=4096)
+
+
+class AuthProvidersOut(BaseModel):
+    google_client_id: str | None = None
 
 
 class ChangePasswordIn(BaseModel):

@@ -72,6 +72,8 @@ class User(Base):
     )
     # Bumped on password change: refresh tokens carrying an older version are rejected.
     token_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # Google account id ("sub" claim) once linked; never the Google email, which can change.
+    google_sub: Mapped[str | None] = mapped_column(String(255), unique=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
     student: Mapped[Student | None] = relationship(back_populates="user", uselist=False)

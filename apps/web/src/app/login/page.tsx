@@ -4,12 +4,13 @@ import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
 import { CheckCircle2Icon, Loader2Icon, ScanFaceIcon, ShieldCheckIcon, TimerIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ErrorAlert } from "@/components/app";
+import { GoogleButton } from "@/components/GoogleButton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { login } from "@/lib/api";
+import { authProviders, login, loginWithGoogle } from "@/lib/api";
 
 gsap.registerPlugin(useGSAP);
 
@@ -92,6 +93,34 @@ export default function LoginPage() {
     { scope: root },
   );
 
+  const [googleClientId, setGoogleClientId] = useState<string | null>(null);
+  useEffect(() => {
+    authProviders()
+      .then((p) => setGoogleClientId(p.google_client_id ?? null))
+      .catch(() => setGoogleClientId(null));
+  }, []);
+
+  const shake = () => {
+    if (root.current) gsap.fromTo("[data-form]", { x: -8 }, { x: 0, duration: 0.5, ease: "elastic.out(1, 0.3)" });
+  };
+
+  const onGoogle = useCallback(
+    async (credential: string) => {
+      setBusy(true);
+      setError(null);
+      try {
+        await loginWithGoogle(credential);
+        router.push("/");
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Đăng nhập Google thất bại");
+        shake();
+      } finally {
+        setBusy(false);
+      }
+    },
+    [router],
+  );
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -101,7 +130,7 @@ export default function LoginPage() {
       router.push("/");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Đăng nhập thất bại");
-      if (root.current) gsap.fromTo("[data-form]", { x: -8 }, { x: 0, duration: 0.5, ease: "elastic.out(1, 0.3)" });
+      shake();
     } finally {
       setBusy(false);
     }
@@ -176,6 +205,19 @@ export default function LoginPage() {
             {busy ? <Loader2Icon className="animate-spin" /> : <CheckCircle2Icon />}
             {busy ? "Đang đăng nhập…" : "Đăng nhập"}
           </Button>
+          {googleClientId && (
+            <>
+              <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                <span className="h-px flex-1 bg-border" />
+                hoặc
+                <span className="h-px flex-1 bg-border" />
+              </div>
+              <GoogleButton clientId={googleClientId} onCredential={onGoogle} />
+              <p className="text-center text-xs text-muted-foreground">
+                Dùng email trường, hoặc Gmail đã liên kết trong trang tài khoản.
+              </p>
+            </>
+          )}
         </form>
       </section>
     </main>

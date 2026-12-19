@@ -48,6 +48,12 @@ class Settings(BaseSettings):
     # Imported students get the login email "<student_code>@<domain>"; they can also log in with
     # the bare student code.
     student_email_domain: str = "students.local"
+    # Sign in with Google. Empty client id = feature off (the button is hidden).
+    google_client_id: str = ""
+    # Google Workspace domains of the school, comma separated (e.g. "st.truong.edu.vn"):
+    # <student_code>@<domain> signs in as that student without linking first.
+    google_student_domains: str = ""
+
     # Times are stored in UTC and shown (reports, UI) in this zone.
     display_timezone: str = "Asia/Ho_Chi_Minh"
 
@@ -66,6 +72,10 @@ class Settings(BaseSettings):
                 )
         ZoneInfo(self.display_timezone)  # fail fast on a typo
         return self
+
+    @property
+    def student_domains(self) -> set[str]:
+        return {d.strip().lower() for d in self.google_student_domains.split(",") if d.strip()}
 
     @property
     def tz(self) -> ZoneInfo:
