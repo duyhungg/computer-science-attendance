@@ -30,7 +30,7 @@ from app.schemas import (
     MyAttendanceRow,
     MyMeetingOut,
 )
-from app.services import recognition, schedule_service
+from app.services import appeal_service, recognition, schedule_service
 from app.services.audit import audit
 from app.services.uploads import read_image
 from app.storage import get_storage
@@ -193,6 +193,12 @@ def my_timetable(
     if last < first or (last - first).days > MAX_TIMETABLE_DAYS:
         raise bad_request("Khoảng ngày không hợp lệ")
     return schedule_service.student_timetable(db, _me(db, user), first, last)
+
+
+@router.get("/appeals", response_model=list[AppealOut])
+def my_appeals(db: DB, user: StudentUser) -> list[Appeal]:
+    """My appeals with the lecturer's answer."""
+    return appeal_service.my_appeals(db, _me(db, user))
 
 
 @router.post("/attendance/{session_id}/appeals", response_model=AppealOut, status_code=201)

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { EmptyState, ErrorAlert, PageHeader, StatTile } from "@/components/app";
 import { Reveal } from "@/components/motion";
+import { PendingAppeals } from "@/components/appeals";
 import { TodaySchedule } from "@/components/schedule";
 import { Shell } from "@/components/Shell";
 import { Badge } from "@/components/ui/badge";
@@ -123,6 +124,7 @@ function Dashboard({ me }: { me: Me }) {
       />
       <ErrorAlert error={error} />
       <TodaySchedule />
+      <PendingAppeals />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatTile label="Lớp đang dạy" value={rows ? rows.length : null} icon={BookOpenIcon} tone="primary" />

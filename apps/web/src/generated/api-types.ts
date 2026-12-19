@@ -508,6 +508,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/appeals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Class Appeals
+         * @description Appeals across all the lecturer's classes, newest first.
+         */
+        get: operations["my_class_appeals_api_v1_appeals_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/appeals/{appeal_id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resolve Appeal
+         * @description Accept (granting `new_status`, which overrides the record) or reject an appeal.
+         */
+        post: operations["resolve_appeal_api_v1_appeals__appeal_id__resolve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/rounds/{round_id}/photos": {
         parameters: {
             query?: never;
@@ -768,6 +808,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/students/me/appeals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Appeals
+         * @description My appeals with the lecturer's answer.
+         */
+        get: operations["my_appeals_api_v1_students_me_appeals_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/students/me/attendance/{session_id}/appeals": {
         parameters: {
             query?: never;
@@ -956,6 +1016,66 @@ export interface components {
             reason: string;
             /** Status */
             status: string;
+            /** Response */
+            response?: string | null;
+            /** Created At */
+            created_at?: string | null;
+            /** Resolved At */
+            resolved_at?: string | null;
+        };
+        /** AppealResolveIn */
+        AppealResolveIn: {
+            /** Accept */
+            accept: boolean;
+            /** New Status */
+            new_status?: string | null;
+            /** Response */
+            response?: string | null;
+        };
+        /**
+         * AppealStatus
+         * @enum {string}
+         */
+        AppealStatus: "pending" | "accepted" | "rejected";
+        /**
+         * AppealView
+         * @description An appeal as the lecturer sees it, with the student's current result for the session.
+         */
+        AppealView: {
+            /** Id */
+            id: number;
+            /** Session Id */
+            session_id: number;
+            /**
+             * Session Started At
+             * Format: date-time
+             */
+            session_started_at: string;
+            /** Class Id */
+            class_id: number;
+            /** Class Name */
+            class_name: string;
+            /** Student Id */
+            student_id: number;
+            /** Student Code */
+            student_code: string;
+            /** Full Name */
+            full_name: string;
+            /** Reason */
+            reason: string;
+            /** Status */
+            status: string;
+            /** Response */
+            response: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Resolved At */
+            resolved_at: string | null;
+            /** Current Status */
+            current_status: string | null;
         };
         /** AttendancePatchIn */
         AttendancePatchIn: {
@@ -2851,7 +2971,73 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AppealOut"][];
+                    "application/json": components["schemas"]["AppealView"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_class_appeals_api_v1_appeals_get: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["AppealStatus"] | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppealView"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resolve_appeal_api_v1_appeals__appeal_id__resolve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appeal_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppealResolveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppealView"];
                 };
             };
             /** @description Validation Error */
@@ -3369,6 +3555,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_appeals_api_v1_students_me_appeals_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppealOut"][];
                 };
             };
         };

@@ -1488,9 +1488,126 @@
         "schema": {
          "type": "array",
          "items": {
-          "$ref": "#/components/schemas/AppealOut"
+          "$ref": "#/components/schemas/AppealView"
          },
          "title": "Response List Appeals Api V1 Sessions  Session Id  Appeals Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/appeals": {
+   "get": {
+    "tags": [
+     "lecturer"
+    ],
+    "summary": "My Class Appeals",
+    "description": "Appeals across all the lecturer's classes, newest first.",
+    "operationId": "my_class_appeals_api_v1_appeals_get",
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "$ref": "#/components/schemas/AppealStatus"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Status"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/AppealView"
+         },
+         "title": "Response My Class Appeals Api V1 Appeals Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/appeals/{appeal_id}/resolve": {
+   "post": {
+    "tags": [
+     "lecturer"
+    ],
+    "summary": "Resolve Appeal",
+    "description": "Accept (granting `new_status`, which overrides the record) or reject an appeal.",
+    "operationId": "resolve_appeal_api_v1_appeals__appeal_id__resolve_post",
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "appeal_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Appeal Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AppealResolveIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AppealView"
         }
        }
       }
@@ -2329,6 +2446,37 @@
     }
    }
   },
+  "/api/v1/students/me/appeals": {
+   "get": {
+    "tags": [
+     "student"
+    ],
+    "summary": "My Appeals",
+    "description": "My appeals with the lecturer's answer.",
+    "operationId": "my_appeals_api_v1_students_me_appeals_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/AppealOut"
+         },
+         "type": "array",
+         "title": "Response My Appeals Api V1 Students Me Appeals Get"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ]
+   }
+  },
   "/api/v1/students/me/attendance/{session_id}/appeals": {
    "post": {
     "tags": [
@@ -2867,6 +3015,41 @@
      "status": {
       "type": "string",
       "title": "Status"
+     },
+     "response": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Response"
+     },
+     "created_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Created At"
+     },
+     "resolved_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Resolved At"
      }
     },
     "type": "object",
@@ -2878,6 +3061,155 @@
      "status"
     ],
     "title": "AppealOut"
+   },
+   "AppealResolveIn": {
+    "properties": {
+     "accept": {
+      "type": "boolean",
+      "title": "Accept"
+     },
+     "new_status": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^(present|late|excused|left_early)$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "New Status"
+     },
+     "response": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 1000
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Response"
+     }
+    },
+    "type": "object",
+    "required": [
+     "accept"
+    ],
+    "title": "AppealResolveIn"
+   },
+   "AppealStatus": {
+    "type": "string",
+    "enum": [
+     "pending",
+     "accepted",
+     "rejected"
+    ],
+    "title": "AppealStatus"
+   },
+   "AppealView": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "session_id": {
+      "type": "integer",
+      "title": "Session Id"
+     },
+     "session_started_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Session Started At"
+     },
+     "class_id": {
+      "type": "integer",
+      "title": "Class Id"
+     },
+     "class_name": {
+      "type": "string",
+      "title": "Class Name"
+     },
+     "student_id": {
+      "type": "integer",
+      "title": "Student Id"
+     },
+     "student_code": {
+      "type": "string",
+      "title": "Student Code"
+     },
+     "full_name": {
+      "type": "string",
+      "title": "Full Name"
+     },
+     "reason": {
+      "type": "string",
+      "title": "Reason"
+     },
+     "status": {
+      "type": "string",
+      "title": "Status"
+     },
+     "response": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Response"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "resolved_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Resolved At"
+     },
+     "current_status": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Current Status"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "session_id",
+     "session_started_at",
+     "class_id",
+     "class_name",
+     "student_id",
+     "student_code",
+     "full_name",
+     "reason",
+     "status",
+     "response",
+     "created_at",
+     "resolved_at",
+     "current_status"
+    ],
+    "title": "AppealView",
+    "description": "An appeal as the lecturer sees it, with the student's current result for the session."
    },
    "AttendancePatchIn": {
     "properties": {

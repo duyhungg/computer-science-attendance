@@ -11,7 +11,7 @@ from app.core.config import get_settings
 from app.core.deps import DB, LecturerUser
 from app.core.errors import bad_request, conflict, forbidden, not_found
 from app.models import (
-    Appeal,
+    AppealStatus,
     AttendanceRound,
     Class,
     ClassSession,
@@ -27,7 +27,8 @@ from app.schemas import (
     AddStudentRowError,
     AddStudentsIn,
     AddStudentsResult,
-    AppealOut,
+    AppealResolveIn,
+    AppealView,
     AttendancePatchIn,
     AttendanceRow,
     ClassOut,
@@ -51,7 +52,13 @@ from app.schemas import (
     SuggestionDecisionIn,
     SuggestionOut,
 )
-from app.services import attendance_service, recognition, report_service, session_service
+from app.services import (
+    appeal_service,
+    attendance_service,
+    recognition,
+    report_service,
+    session_service,
+)
 from app.services.access import class_for, round_for, session_for
 from app.services.audit import audit
 from app.services.roster_import import (
@@ -378,10 +385,23 @@ def decide_suggestion(
     return session_service.decide_suggestion(db, user, sug, rnd, sess, body.accept)
 
 
-@router.get("/sessions/{session_id}/appeals", response_model=list[AppealOut])
-def list_appeals(session_id: int, db: DB, user: LecturerUser) -> list[Appeal]:
-    session_for(db, user, session_id)
-    return list(db.scalars(select(Appeal).where(Appeal.session_id == session_id)))
+@router.get("/sessions/{session_id}/appeals", response_model=list[AppealView])
+def list_appeals(session_id: int, db: DB, user: LecturerUser) -> list[AppealView]:
+    return appeal_service.lecturer_appeals(db, user, session_id=session_id)
+
+
+@router.get("/appeals", response_model=list[AppealView])
+def my_class_appeals(
+    db: DB, user: LecturerUser, status: AppealStatus | None = None
+) -> list[AppealView]:
+    """Appeals across all the lecturer's classes, newest first."""
+    return appeal_service.lecturer_appeals(db, user, status=status)
+
+
+@router.post("/appeals/{appeal_id}/resolve", response_model=AppealView)
+def resolve_appeal(appeal_id: int, body: AppealResolveIn, db: DB, user: LecturerUser) -> AppealView:
+    """Accept (granting `new_status`, which overrides the record) or reject an appeal."""
+    return appeal_service.resolve(db, user, appeal_id, body)
 
 
 # ---------------- rounds

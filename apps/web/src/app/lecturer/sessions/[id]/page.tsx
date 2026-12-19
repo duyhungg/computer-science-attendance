@@ -29,6 +29,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { api } from "@/lib/api";
 import { STATUS_LABEL, STATUS_ORDER, formatClock, formatTime } from "@/lib/labels";
 import type { AttendanceRow, SessionOut, SuggestionOut } from "@/lib/types";
+import { SessionAppeals } from "@/components/appeals";
 import { cn } from "@/lib/utils";
 
 function SessionDetail({ sessionId }: { sessionId: string }) {
@@ -260,6 +261,8 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
           </CardContent>
         </Card>
       )}
+
+      <SessionAppeals sessionId={sessionId} onChanged={() => void load()} />
 
       <Card>
         <CardHeader>

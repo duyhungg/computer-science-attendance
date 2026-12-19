@@ -266,6 +266,35 @@ class AppealOut(ORM):
     student_id: int
     reason: str
     status: str
+    response: str | None = None
+    created_at: datetime | None = None
+    resolved_at: datetime | None = None
+
+
+class AppealView(BaseModel):
+    """An appeal as the lecturer sees it, with the student's current result for the session."""
+
+    id: int
+    session_id: int
+    session_started_at: datetime
+    class_id: int
+    class_name: str
+    student_id: int
+    student_code: str
+    full_name: str
+    reason: str
+    status: str  # pending | accepted | rejected
+    response: str | None
+    created_at: datetime
+    resolved_at: datetime | None
+    current_status: str | None  # the attendance record now
+
+
+class AppealResolveIn(BaseModel):
+    accept: bool
+    # Required when accepting: the result the lecturer grants.
+    new_status: str | None = Field(default=None, pattern="^(present|late|excused|left_early)$")
+    response: str | None = Field(default=None, max_length=1000)
 
 
 # ---- roster import

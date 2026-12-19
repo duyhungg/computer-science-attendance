@@ -39,7 +39,8 @@ import { Progress } from "@/components/ui/progress";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api";
 import { attendanceRate, formatClock, formatTime } from "@/lib/labels";
-import type { Me, MyAttendanceRow } from "@/lib/types";
+import type { AppealOut, Me, MyAttendanceRow } from "@/lib/types";
+import { APPEAL_STATE } from "@/components/appeals";
 import { cn } from "@/lib/utils";
 
 type Consent = { version: string; accepted_at: string } | null;
@@ -166,11 +167,25 @@ function AppealDialog({ row, onClose, onSent }: { row: MyAttendanceRow | null; o
   );
 }
 
+function AppealNote({ appeal }: { appeal: AppealOut | undefined }) {
+  if (!appeal) return null;
+  const state = APPEAL_STATE[appeal.status];
+  return (
+    <div className="mt-1 text-xs">
+      <Badge variant={state?.variant ?? "secondary"} className="mr-1.5">
+        Khiếu nại: {state?.label ?? appeal.status}
+      </Badge>
+      {appeal.response}
+    </div>
+  );
+}
+
 function StudentHome({ me }: { me: Me }) {
   const [consent, setConsent] = useState<Consent>(null);
   const [status, setStatus] = useState<EnrollStatus | null>(null);
   const [files, setFiles] = useState<File[]>([]);
   const [history, setHistory] = useState<MyAttendanceRow[] | null>(null);
+  const [appeals, setAppeals] = useState<Map<number, AppealOut>>(new Map());
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<null | "consent" | "enroll" | "revoke">(null);
   const [progress, setProgress] = useState(0);
@@ -182,10 +197,13 @@ function StudentHome({ me }: { me: Me }) {
         api<Consent>("/students/me/consent"),
         api<EnrollStatus>("/students/me/face-enrollment"),
         api<MyAttendanceRow[]>("/students/me/attendance"),
-      ]).then(([c, e, h]) => {
+        api<AppealOut[]>("/students/me/appeals"),
+      ]).then(([c, e, h, a]) => {
         setConsent(c);
         setStatus(e);
         setHistory(h);
+        // Newest first from the API: keep the latest appeal of each session.
+        setAppeals(new Map([...a].reverse().map((x) => [x.session_id, x])));
       }),
     [],
   );
@@ -364,10 +382,11 @@ function StudentHome({ me }: { me: Me }) {
                       {formatTime(h.started_at)}
                       {h.check_in_at && h.status === "late" && ` · vào lúc ${formatClock(h.check_in_at)}`}
                     </div>
+                    <AppealNote appeal={appeals.get(h.session_id)} />
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
                     <StatusBadge status={h.status} />
-                    {(h.status === "absent" || h.status === "late") && (
+                    {(h.status === "absent" || h.status === "late") && appeals.get(h.session_id)?.status !== "pending" && (
                       <Button size="sm" variant="ghost" onClick={() => setAppealFor(h)}>
                         <MessageSquareWarningIcon /> <span className="hidden sm:inline">Khiếu nại</span>
                       </Button>
@@ -380,7 +399,14 @@ function StudentHome({ me }: { me: Me }) {
           </CardContent>
         </Card>
       </div>
-      <AppealDialog row={appealFor} onClose={() => setAppealFor(null)} onSent={() => setAppealFor(null)} />
+      <AppealDialog
+        row={appealFor}
+        onClose={() => setAppealFor(null)}
+        onSent={() => {
+          setAppealFor(null);
+          void load();
+        }}
+      />
     </>
   );
 }
