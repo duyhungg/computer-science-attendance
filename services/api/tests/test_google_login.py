@@ -146,3 +146,8 @@ def test_verify_token_rejects_bad_tokens(monkeypatch) -> None:
     monkeypatch.setattr(id_token, "verify_oauth2_token", wrong_issuer)
     with pytest.raises(InvalidGoogleToken):
         google_auth.verify_token("t")
+
+
+def test_student_domains_tolerate_at_sign_and_spaces(monkeypatch) -> None:
+    monkeypatch.setattr(get_settings(), "google_student_domains", " @St.School.edu , b.edu,, ")
+    assert get_settings().student_domains == {"st.school.edu", "b.edu"}

@@ -75,7 +75,11 @@ class Settings(BaseSettings):
 
     @property
     def student_domains(self) -> set[str]:
-        return {d.strip().lower() for d in self.google_student_domains.split(",") if d.strip()}
+        """Accepts "a.edu.vn, @b.edu.vn": a leading "@" is a common way to write a domain."""
+        domains = (
+            d.strip().lstrip("@").strip().lower() for d in self.google_student_domains.split(",")
+        )
+        return {d for d in domains if d}
 
     @property
     def tz(self) -> ZoneInfo:
