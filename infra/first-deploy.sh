@@ -68,6 +68,7 @@ REPO="$(pwd)"
 ( crontab -l 2>/dev/null | grep -v 'attendance' || true
   echo "15 2 * * * cd $REPO && bash infra/backup.sh >> /var/log/attendance-backup.log 2>&1 # attendance"
   echo "30 3 * * * cd $REPO && docker compose run --rm -T --no-deps api python -m app.worker.cleanup >> /var/log/attendance-cleanup.log 2>&1 # attendance"
+  echo "0 4 1 * * cd $REPO && bash infra/restore.sh --check latest >> /var/log/attendance-restore-check.log 2>&1 # attendance"
 ) | crontab -
 
 echo

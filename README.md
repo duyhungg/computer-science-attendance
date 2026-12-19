@@ -62,7 +62,7 @@ cd services/ai && pytest       # 8 test matching
 2. `git clone`, tạo `.env` với `APP_ENV=production`, `DOMAIN=diemdanh.ten-mien.vn`, `CORS_ORIGINS=https://diemdanh.ten-mien.vn` và secret mạnh (`APP_ENV=production` từ chối khởi động nếu `JWT_SECRET` yếu).
 3. `docker compose up -d --build`. Caddy tự xin chứng chỉ HTTPS.
 4. Đặt cron hằng ngày: `docker compose run --rm -T --no-deps api python -m app.worker.cleanup` (xóa ảnh, mặt lạ hết hạn và selfie của job đăng ký bị treo).
-5. Backup Postgres hằng ngày (`pg_dump`) ra nơi khác.
+5. Backup Postgres hằng ngày, mã hoá và chép ra ngoài server; diễn tập khôi phục hằng tháng; đổi secret khi bị lộ: xem [docs/backup.md](docs/backup.md).
 
 ## Lưu ý
 
