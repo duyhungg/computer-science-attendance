@@ -247,6 +247,15 @@ class ImportedAccountOut(BaseModel):
     full_name: str
     login: str
     password: str | None
+    email: str | None = None
+
+
+class AddStudentIn(BaseModel):
+    student_code: str = Field(min_length=1, max_length=50, pattern=r"^[A-Za-z0-9._-]+$")
+    full_name: str = Field(min_length=1, max_length=255)
+    # Optional login email (e.g. the student's Gmail, so Google sign-in works at once).
+    # Used only when the account is new; an existing account keeps its email.
+    email: EmailStr | None = None
 
 
 class RosterImportResult(BaseModel):

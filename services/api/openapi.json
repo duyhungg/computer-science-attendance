@@ -451,6 +451,64 @@
     ]
    }
   },
+  "/api/v1/classes/{class_id}/students": {
+   "post": {
+    "tags": [
+     "lecturer"
+    ],
+    "summary": "Add Class Student",
+    "description": "Add one student to an existing class; a new account gets a one-time password.",
+    "operationId": "add_class_student_api_v1_classes__class_id__students_post",
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "class_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Class Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AddStudentIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ImportedAccountOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/classes/import/preview": {
    "post": {
     "tags": [
@@ -1717,6 +1775,41 @@
  },
  "components": {
   "schemas": {
+   "AddStudentIn": {
+    "properties": {
+     "student_code": {
+      "type": "string",
+      "maxLength": 50,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9._-]+$",
+      "title": "Student Code"
+     },
+     "full_name": {
+      "type": "string",
+      "maxLength": 255,
+      "minLength": 1,
+      "title": "Full Name"
+     },
+     "email": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "email"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Email"
+     }
+    },
+    "type": "object",
+    "required": [
+     "student_code",
+     "full_name"
+    ],
+    "title": "AddStudentIn"
+   },
    "AppealIn": {
     "properties": {
      "reason": {
@@ -2434,6 +2527,17 @@
        }
       ],
       "title": "Password"
+     },
+     "email": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Email"
      }
     },
     "type": "object",

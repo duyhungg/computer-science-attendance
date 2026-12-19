@@ -8,7 +8,7 @@ from sqlalchemy import select
 from app.core import ratelimit
 from app.core.config import get_settings
 from app.core.deps import DB, LecturerUser
-from app.core.errors import bad_request, not_found
+from app.core.errors import bad_request, conflict, not_found
 from app.models import (
     Appeal,
     AttendanceRound,
@@ -22,6 +22,7 @@ from app.models import (
 )
 from app.queue import enqueue
 from app.schemas import (
+    AddStudentIn,
     AppealOut,
     AttendancePatchIn,
     AttendanceRow,
@@ -49,8 +50,10 @@ from app.services import attendance_service, recognition, report_service, sessio
 from app.services.access import class_for, round_for, session_for
 from app.services.audit import audit
 from app.services.roster_import import (
+    AddStudentError,
     ParsedRoster,
     RosterError,
+    add_student,
     import_roster,
     parse_roster,
 )
@@ -95,6 +98,28 @@ async def _parse_upload(file: UploadFile) -> ParsedRoster:
         return parse_roster(data, file.filename or "")
     except RosterError as exc:
         raise bad_request(str(exc)) from exc
+
+
+@router.post("/classes/{class_id}/students", response_model=ImportedAccountOut, status_code=201)
+def add_class_student(
+    class_id: int, body: AddStudentIn, db: DB, user: LecturerUser
+) -> ImportedAccountOut:
+    """Add one student to an existing class; a new account gets a one-time password."""
+    cls = class_for(db, user, class_id)
+    try:
+        account = add_student(
+            db,
+            cls,
+            student_code=body.student_code,
+            full_name=body.full_name,
+            email=body.email,
+            actor_id=user.id,
+        )
+    except AddStudentError as exc:
+        db.rollback()
+        raise conflict(str(exc)) from exc
+    db.commit()
+    return ImportedAccountOut(**account.__dict__)
 
 
 @router.post("/classes/import/preview", response_model=RosterPreview)

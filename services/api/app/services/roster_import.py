@@ -16,12 +16,13 @@ import unicodedata
 from dataclasses import dataclass, field
 from datetime import date
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.security import hash_password
 from app.models import Class, Enrollment, Role, Student, User
+from app.services.audit import audit
 
 MAX_ROWS = 2000
 
@@ -176,6 +177,7 @@ class ImportedAccount:
     full_name: str
     login: str
     password: str | None  # None when the account already existed
+    email: str | None = None
 
 
 def import_roster(
@@ -234,3 +236,69 @@ def import_roster(
         )
     db.flush()
     return cls, accounts
+
+
+class AddStudentError(ValueError):
+    pass
+
+
+def add_student(
+    db: Session,
+    cls: Class,
+    *,
+    student_code: str,
+    full_name: str,
+    email: str | None,
+    actor_id: int,
+) -> ImportedAccount:
+    """Enroll one student in an existing class, creating the account if needed. Caller commits.
+
+    A lecturer may set the email of a *new* account only: changing an existing account's email
+    would let anyone who can add students take over that account through Google sign-in.
+    """
+    code = student_code.strip()
+    email = email.strip().lower() if email else None
+    student = db.scalar(select(Student).where(func.lower(Student.student_code) == code.lower()))
+    password = None
+    if student is None:
+        login_email = email or f"{code.lower()}@{get_settings().student_email_domain}"
+        if db.scalar(select(User.id).where(User.email == login_email)) is not None:
+            raise AddStudentError("Email này đã thuộc về một tài khoản khác")
+        password = _password()
+        user = User(
+            email=login_email,
+            password_hash=hash_password(password),
+            full_name=full_name.strip(),
+            role=Role.STUDENT,
+            must_change_password=True,
+        )
+        db.add(user)
+        db.flush()
+        student = Student(user_id=user.id, student_code=code, full_name=full_name.strip())
+        db.add(student)
+        db.flush()
+    elif email and student.user.email != email:
+        raise AddStudentError(
+            f"Sinh viên {student.student_code} đã có tài khoản với email khác. "
+            "Thêm vào lớp không kèm email, rồi để sinh viên tự liên kết Google."
+        )
+    enrolled = db.get(Enrollment, (cls.id, student.id))
+    if enrolled is not None:
+        raise AddStudentError(f"Sinh viên {student.student_code} đã có trong lớp")
+    db.add(Enrollment(class_id=cls.id, student_id=student.id))
+    db.flush()
+    audit(
+        db,
+        actor_id,
+        "enroll",
+        "class",
+        cls.id,
+        after={"student_id": student.id, "created_account": password is not None},
+    )
+    return ImportedAccount(
+        student_code=student.student_code,
+        full_name=student.full_name,
+        login=student.student_code,
+        password=password,
+        email=student.user.email,
+    )

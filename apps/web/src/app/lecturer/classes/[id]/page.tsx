@@ -16,6 +16,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { AddStudentDialog } from "@/components/AddStudentDialog";
 import { EmptyState, ErrorAlert, PageHeader, StatTile } from "@/components/app";
 import { AbsenceRanking, SessionTrendChart, StatusBar } from "@/components/charts";
 import { Shell } from "@/components/Shell";
@@ -252,11 +253,19 @@ function ClassDetail({ classId }: { classId: string }) {
 
         <TabsContent value="students">
           <Card>
-            <CardHeader>
-              <div className="relative max-w-sm">
+            <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="relative w-full max-w-sm">
                 <SearchIcon className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input placeholder="Tìm theo mã hoặc tên" className="pl-9" value={query} onChange={(e) => setQuery(e.target.value)} />
               </div>
+              <AddStudentDialog
+                classId={classId}
+                onAdded={() =>
+                  void api<RosterEntry[]>(`/classes/${classId}/roster`)
+                    .then(setRoster)
+                    .catch((e: Error) => setError(e.message))
+                }
+              />
             </CardHeader>
             <CardContent className="px-2 sm:px-5">
               <Table>
