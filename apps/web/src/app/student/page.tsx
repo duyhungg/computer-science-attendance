@@ -17,7 +17,7 @@ import {
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { EmptyState, ErrorAlert, PageHeader, StatTile, StatusBadge } from "@/components/app";
-import { CameraButton } from "@/components/CameraCapture";
+import { CameraButton, showMirrored } from "@/components/CameraCapture";
 import { StatusBar } from "@/components/charts";
 import { JoinClassCard } from "@/components/join";
 import { StudentTimetable } from "@/components/StudentTimetable";
@@ -76,7 +76,11 @@ function SelfiePicker({ files, setFiles }: { files: File[]; setFiles: (f: File[]
         return url ? (
           <div key={i} className="group relative aspect-square overflow-hidden rounded-xl border">
             {/* eslint-disable-next-line @next/next/no-img-element -- local preview */}
-            <img src={url} alt={`Ảnh ${i + 1}`} className="size-full object-cover" />
+            <img
+              src={url}
+              alt={`Ảnh ${i + 1}`}
+              className={cn("size-full object-cover", showMirrored(files[i]) && "-scale-x-100")}
+            />
             <button
               type="button"
               aria-label="Bỏ ảnh"

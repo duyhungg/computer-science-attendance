@@ -8,6 +8,16 @@ import { cn } from "@/lib/utils";
 
 type Facing = "environment" | "user";
 
+// Front-camera shots are saved as the real (unmirrored) image, which is what the face engine
+// and the classroom camera see. The viewfinder is a mirror, though, so show these shots
+// mirrored too, or they look flipped left-right to the student. Display only.
+const frontCameraShots = new WeakSet<File>();
+
+/** Whether to show this file mirrored: a front-camera shot taken in the live viewfinder. */
+export function showMirrored(file: File): boolean {
+  return frontCameraShots.has(file);
+}
+
 /** Live camera needs getUserMedia and a secure context (HTTPS or localhost). */
 function liveCameraSupported(): boolean {
   return typeof window !== "undefined" && window.isSecureContext && !!navigator.mediaDevices?.getUserMedia;
@@ -152,6 +162,7 @@ function CameraDialog({
       (blob) => {
         if (!blob) return;
         const file = new File([blob], `camera-${Date.now()}.jpg`, { type: "image/jpeg" });
+        if (facing === "user") frontCameraShots.add(file);
         setShots((prev) => [...prev, file].slice(0, max));
       },
       "image/jpeg",
@@ -159,7 +170,7 @@ function CameraDialog({
     );
     setFlash(true);
     setTimeout(() => setFlash(false), 120);
-  }, [max, shots.length]);
+  }, [facing, max, shots.length]);
 
   const full = shots.length >= max;
   return (
@@ -207,7 +218,11 @@ function CameraDialog({
             {previews.map((url, i) => (
               <div key={url} className="relative size-16 shrink-0 overflow-hidden rounded-lg border">
                 {/* eslint-disable-next-line @next/next/no-img-element -- local preview */}
-                <img src={url} alt={`Ảnh đã chụp ${i + 1}`} className="size-full object-cover" />
+                <img
+                  src={url}
+                  alt={`Ảnh đã chụp ${i + 1}`}
+                  className={cn("size-full object-cover", showMirrored(shots[i]) && "-scale-x-100")}
+                />
                 <button
                   type="button"
                   aria-label="Bỏ ảnh này"
