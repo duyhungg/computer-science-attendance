@@ -8,7 +8,6 @@ import {
   EyeOffIcon,
   Loader2Icon,
   LockIcon,
-  LogInIcon,
   UserIcon,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -127,10 +126,7 @@ export default function LoginPage() {
           <div className="w-full max-w-[440px] rounded-[20px] border bg-card px-6 py-9 shadow-[0_12px_40px_-12px_rgb(0_37_63/0.18)] sm:px-10 sm:py-11">
             <form data-form onSubmit={submit} className="space-y-6">
               <div className="flex flex-col items-center text-center">
-                <span className="grid size-14 place-items-center rounded-2xl bg-accent text-primary ring-1 ring-primary/10">
-                  <LogInIcon className="size-6" />
-                </span>
-                <h2 className="mt-5 text-[26px] leading-tight font-bold tracking-[-0.025em] text-foreground">Đăng nhập</h2>
+                <h2 className="text-[26px] leading-tight font-bold tracking-[-0.025em] text-foreground">Đăng nhập</h2>
                 <p className="mt-2 text-sm text-muted-foreground">Nhập thông tin tài khoản để truy cập hệ thống</p>
               </div>
 
