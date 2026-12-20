@@ -25,7 +25,11 @@ RUN pip install --no-index --find-links=/wheels /wheels/*.whl \
 WORKDIR /srv/api
 COPY services/api/alembic.ini ./alembic.ini
 COPY services/api/alembic ./alembic
-RUN useradd --create-home app && mkdir -p /srv/api/data && chown -R app /srv/api/data
+# Create the mount points owned by `app`: a new named volume copies this ownership, otherwise
+# it is root-owned and the worker cannot download the face model into it.
+RUN useradd --create-home app \
+ && mkdir -p /srv/api/data /home/app/.insightface \
+ && chown -R app /srv/api/data /home/app/.insightface
 USER app
 # InsightFace downloads buffalo_l to ~/.insightface on first use; mount a volume there.
 EXPOSE 8000

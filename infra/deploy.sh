@@ -9,6 +9,10 @@ cd "$(dirname "$0")/.."
 # api, migrate and worker share the attendance-api:local image, so one build updates all three.
 docker compose build api
 docker compose build web
+# Volumes created before the image made its mount points are owned by root: hand them to the
+# `app` user, or the worker cannot download the face model (Permission denied).
+docker compose run --rm --no-deps --user root worker \
+  chown -R app /home/app/.insightface /srv/api/data
 docker compose up -d --force-recreate migrate api worker web caddy
 docker compose ps
 
