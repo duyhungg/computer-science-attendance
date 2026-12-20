@@ -96,6 +96,20 @@
   background-size: 28px 28px;
 }
 
+/* The login page is white edge to edge, including the reserved scrollbar gutter */
+body:has([data-page="login"]) {
+  background-color: var(--card);
+}
+
+/* Faint grid on the brand-blue login panel, fading out towards the bottom */
+.bg-grid-inverted {
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.06) 1px, transparent 1px);
+  background-size: 32px 32px;
+  mask-image: linear-gradient(to bottom, black, transparent 85%);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
