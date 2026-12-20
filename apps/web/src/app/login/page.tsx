@@ -3,10 +3,11 @@
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
 import {
+  ArrowRightIcon,
   EyeIcon,
   EyeOffIcon,
-  KeyRoundIcon,
   Loader2Icon,
+  LockIcon,
   LogInIcon,
   UserIcon,
 } from "lucide-react";
@@ -116,92 +117,95 @@ export default function LoginPage() {
         </div>
       </section>
 
-      {/* Form */}
-      <section className="flex flex-col">
+      {/* Form: one card on a dotted background */}
+      <section className="bg-dots flex flex-col bg-background">
         {/* Brand bar (mobile) */}
         <div className="bg-primary px-5 py-6 text-white lg:hidden">
           <Brand inverted />
         </div>
-        <div className="flex flex-1 items-start justify-center px-5 py-8 sm:px-8 sm:py-12 lg:items-center">
-          <form data-form onSubmit={submit} className="w-full max-w-[400px] space-y-6">
-            <div className="space-y-2">
-              <h2 className="text-[28px] leading-tight font-bold tracking-[-0.025em] text-primary">Đăng nhập</h2>
-              <p className="text-sm text-muted-foreground">
-                {googleClientId
-                  ? "Dùng tài khoản Google hoặc tài khoản do nhà trường cấp."
-                  : "Dùng email hoặc mã số sinh viên và mật khẩu được cấp."}
-              </p>
-            </div>
-
-            {googleClientId && (
-              <div className="space-y-4">
-                <GoogleButton clientId={googleClientId} onCredential={onGoogle} />
-                <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                  <span className="h-px flex-1 bg-border" />
-                  hoặc đăng nhập bằng mật khẩu
-                  <span className="h-px flex-1 bg-border" />
-                </div>
+        <div className="flex flex-1 items-start justify-center px-4 py-8 sm:px-8 sm:py-14 lg:items-center">
+          <div className="w-full max-w-[440px] rounded-[20px] border bg-card px-6 py-9 shadow-[0_12px_40px_-12px_rgb(0_37_63/0.18)] sm:px-10 sm:py-11">
+            <form data-form onSubmit={submit} className="space-y-6">
+              <div className="flex flex-col items-center text-center">
+                <span className="grid size-14 place-items-center rounded-2xl bg-accent text-primary ring-1 ring-primary/10">
+                  <LogInIcon className="size-6" />
+                </span>
+                <h2 className="mt-5 text-[26px] leading-tight font-bold tracking-[-0.025em] text-foreground">Đăng nhập</h2>
+                <p className="mt-2 text-sm text-muted-foreground">Nhập thông tin tài khoản để truy cập hệ thống</p>
               </div>
-            )}
 
-            <div className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="username">Email hoặc mã sinh viên</Label>
-                <div className="relative">
-                  <UserIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-                  <Input
-                    id="username"
-                    type="text"
-                    autoComplete="username"
-                    autoCapitalize="none"
-                    placeholder="VD: 2621319"
-                    required
-                    className="h-11 pl-9"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                  />
-                </div>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="password">Mật khẩu</Label>
-                <div className="relative">
-                  <KeyRoundIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-                  <Input
-                    id="password"
-                    type={showPassword ? "text" : "password"}
-                    autoComplete="current-password"
-                    required
-                    className="h-11 pr-11 pl-9"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((v) => !v)}
-                    aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-                    aria-pressed={showPassword}
-                    className="absolute top-1/2 right-1.5 grid size-8 -translate-y-1/2 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-primary"
-                  >
-                    {showPassword ? <EyeOffIcon className="size-4" /> : <EyeIcon className="size-4" />}
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <ErrorAlert error={error} />
-
-            <Button type="submit" disabled={busy} className="h-11 w-full text-[15px] font-semibold">
-              {busy ? <Loader2Icon className="animate-spin" /> : <LogInIcon />}
-              {busy ? "Đang đăng nhập…" : "Đăng nhập"}
-            </Button>
-
-            <div className="space-y-1.5 border-t pt-5 text-xs leading-relaxed text-muted-foreground">
-              <p>Quên mật khẩu? Liên hệ giảng viên hoặc quản trị viên để được cấp lại.</p>
               {googleClientId && (
-                <p>Lần đầu đăng nhập bằng Gmail chưa có tài khoản, bạn sẽ được tạo tài khoản sinh viên.</p>
+                <div className="space-y-5">
+                  <GoogleButton clientId={googleClientId} onCredential={onGoogle} />
+                  <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                    <span className="h-px flex-1 bg-border" />
+                    Hoặc đăng nhập bằng mật khẩu
+                    <span className="h-px flex-1 bg-border" />
+                  </div>
+                </div>
               )}
-            </div>
-          </form>
+
+              <div className="space-y-5">
+                <div className="space-y-2">
+                  <Label htmlFor="username" className="font-semibold">
+                    Email hoặc mã sinh viên
+                  </Label>
+                  <div className="relative">
+                    <UserIcon className="pointer-events-none absolute top-1/2 left-3.5 size-[18px] -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      id="username"
+                      type="text"
+                      autoComplete="username"
+                      autoCapitalize="none"
+                      placeholder="VD: 2621319"
+                      required
+                      className="h-12 rounded-xl bg-muted/40 pl-11 text-[15px]"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                    />
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="password" className="font-semibold">
+                    Mật khẩu
+                  </Label>
+                  <div className="relative">
+                    <LockIcon className="pointer-events-none absolute top-1/2 left-3.5 size-[18px] -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      id="password"
+                      type={showPassword ? "text" : "password"}
+                      autoComplete="current-password"
+                      required
+                      className="h-12 rounded-xl bg-muted/40 pr-12 pl-11 text-[15px]"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((v) => !v)}
+                      aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                      aria-pressed={showPassword}
+                      className="absolute top-1/2 right-2 grid size-9 -translate-y-1/2 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-primary"
+                    >
+                      {showPassword ? <EyeOffIcon className="size-[18px]" /> : <EyeIcon className="size-[18px]" />}
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <ErrorAlert error={error} />
+
+              <Button
+                type="submit"
+                disabled={busy}
+                className="h-12 w-full rounded-xl bg-gradient-to-r from-[#005a94] to-primary text-[15px] font-semibold shadow-lg shadow-primary/25 hover:from-primary hover:to-primary"
+              >
+                {busy ? <Loader2Icon className="animate-spin" /> : null}
+                {busy ? "Đang đăng nhập…" : "Đăng nhập"}
+                {!busy && <ArrowRightIcon />}
+              </Button>
+            </form>
+          </div>
         </div>
       </section>
 

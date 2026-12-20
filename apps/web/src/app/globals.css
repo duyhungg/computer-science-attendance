@@ -101,6 +101,12 @@ body:has([data-page="login"]) {
   background-color: var(--card);
 }
 
+/* Dotted backdrop behind the login card */
+.bg-dots {
+  background-image: radial-gradient(rgb(0 0 0 / 0.09) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
 /* Faint grid on the brand-blue login panel, fading out towards the bottom */
 .bg-grid-inverted {
   background-image:
