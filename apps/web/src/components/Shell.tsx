@@ -24,7 +24,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
-import { clearTokens } from "@/lib/api";
+import { logout } from "@/lib/api";
 import type { Me } from "@/lib/types";
 import { useMe } from "@/lib/useMe";
 import { cn } from "@/lib/utils";
@@ -128,12 +128,7 @@ export function Shell({
               <DropdownMenuItem onSelect={() => router.push("/account/password")}>
                 <KeyRoundIcon /> Tài khoản & bảo mật
               </DropdownMenuItem>
-              <DropdownMenuItem
-                onSelect={() => {
-                  clearTokens();
-                  router.push("/login");
-                }}
-              >
+              <DropdownMenuItem onSelect={logout}>
                 <LogOutIcon /> Đăng xuất
               </DropdownMenuItem>
             </DropdownMenuContent>

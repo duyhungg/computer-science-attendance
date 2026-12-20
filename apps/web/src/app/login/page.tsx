@@ -11,7 +11,7 @@ import { GoogleSignupDialog } from "@/components/GoogleSignupDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { type GoogleSignup, authProviders, login, loginWithGoogle } from "@/lib/api";
+import { type GoogleSignup, authProviders, hardNavigate, login, loginWithGoogle } from "@/lib/api";
 
 gsap.registerPlugin(useGSAP);
 
@@ -223,7 +223,16 @@ export default function LoginPage() {
           )}
         </form>
       </section>
-      <GoogleSignupDialog signup={signup} onClose={() => setSignup(null)} onDone={() => router.push("/")} />
+      <GoogleSignupDialog
+        signup={signup}
+        onSwitchAccount={() => setSignup(null)}
+        onDone={() => {
+          // Clear the dialog first: Next keeps this page's state (cacheComponents), and a full
+          // load makes sure the new account starts clean.
+          setSignup(null);
+          hardNavigate("/");
+        }}
+      />
     </main>
   );
 }

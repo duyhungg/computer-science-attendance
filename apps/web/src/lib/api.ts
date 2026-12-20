@@ -51,9 +51,19 @@ function errorMessage(body: unknown, status: number): string {
   return `Lỗi ${status}`;
 }
 
-/** Full page load on purpose: api() runs outside React, and the session state must reset. */
-function hardNavigate(path: string): void {
+/**
+ * Full page load on purpose: api() runs outside React, and the session state must reset.
+ * Client navigation is not enough: with cacheComponents, Next keeps visited pages (and their
+ * React state, e.g. the previous user's data or an open dialog) alive in the background.
+ */
+export function hardNavigate(path: string): void {
   window.location.assign(path);
+}
+
+/** Sign out and drop everything the previous user's pages kept in memory. */
+export function logout(): void {
+  clearTokens();
+  hardNavigate("/login");
 }
 
 export async function api<T>(path: string, init: RequestInit = {}, retry = true): Promise<T> {
