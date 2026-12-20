@@ -13,7 +13,15 @@ RUN pip wheel --wheel-dir /wheels "/src/ai[insightface]" /src/api
 FROM python:3.11-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
 COPY --from=build /wheels /wheels
-RUN pip install --no-index --find-links=/wheels /wheels/*.whl && rm -rf /wheels
+# insightface >= 1.0 depends on opencv-python, the GUI build of OpenCV: it needs libxcb/libGL,
+# which this slim image does not have, so `import cv2` fails and the worker cannot start.
+# Swap it for the headless build of the same version (same `cv2` module, no GUI libraries),
+# then import the AI stack so a broken image fails here instead of at runtime.
+RUN pip install --no-index --find-links=/wheels /wheels/*.whl \
+ && pip uninstall -y opencv-python opencv-python-headless \
+ && pip install --no-index --find-links=/wheels opencv-python-headless \
+ && rm -rf /wheels \
+ && python -c "import cv2, onnxruntime; from insightface.app import FaceAnalysis"
 WORKDIR /srv/api
 COPY services/api/alembic.ini ./alembic.ini
 COPY services/api/alembic ./alembic

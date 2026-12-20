@@ -74,6 +74,8 @@ services:
     build: { context: ., dockerfile: services/api/Dockerfile }
     image: attendance-api:local
     command: python -m app.worker.run
+    # Without a worker no photo is ever processed: bring it back after a crash or reboot.
+    restart: unless-stopped
     environment: *api-env
     volumes: [models:/home/app/.insightface, photos:/srv/api/data]
     depends_on:

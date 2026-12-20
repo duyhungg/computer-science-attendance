@@ -12,7 +12,9 @@ dependencies = [
 
 [project.optional-dependencies]
 insightface = [
-  "insightface>=0.7.3",
+  # Pinned: major versions change dependencies and APIs (2.x needs the opencv swap in
+  # services/api/Dockerfile). Upgrade deliberately and run eval/.
+  "insightface==2.2",
   "onnxruntime>=1.17",
   "opencv-python-headless>=4.9",
 ]
