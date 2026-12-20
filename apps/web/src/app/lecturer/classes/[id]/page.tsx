@@ -48,6 +48,14 @@ function ClassDetail({ classId, initialTab }: { classId: string; initialTab: str
   const [query, setQuery] = useState("");
   const [opening, setOpening] = useState(false);
   const [pendingJoins, setPendingJoins] = useState<number | null>(null);
+  // Tabs that load their own data stay mounted once opened: switching back shows them at once
+  // instead of a short skeleton that collapses the page and makes it jump.
+  const [tab, setTab] = useState(initialTab);
+  const [opened, setOpened] = useState(() => new Set([initialTab]));
+  const keep = (value: string) => ({
+    forceMount: opened.has(value) ? (true as const) : undefined,
+    className: "data-[state=inactive]:hidden",
+  });
   const reloadRoster = useCallback(
     () =>
       void api<RosterEntry[]>(`/classes/${classId}/roster`)
@@ -181,7 +189,16 @@ function ClassDetail({ classId, initialTab }: { classId: string; initialTab: str
         />
       </div>
 
-      <Tabs defaultValue={initialTab}>
+      {/* min-h: the page never gets shorter than the screen below the tabs, so the browser does
+          not pull the scroll position up while a tab is still loading. */}
+      <Tabs
+        value={tab}
+        onValueChange={(v) => {
+          setTab(v);
+          setOpened((prev) => (prev.has(v) ? prev : new Set(prev).add(v)));
+        }}
+        className="min-h-svh"
+      >
         <TabsList className="max-w-full justify-start overflow-x-auto">
           <TabsTrigger value="overview">
             <ChartColumnIcon /> Tổng quan
@@ -320,10 +337,10 @@ function ClassDetail({ classId, initialTab }: { classId: string; initialTab: str
             </CardContent>
           </Card>
         </TabsContent>
-        <TabsContent value="schedule">
+        <TabsContent value="schedule" {...keep("schedule")}>
           <ScheduleTab classId={classId} />
         </TabsContent>
-        <TabsContent value="requests">
+        <TabsContent value="requests" {...keep("requests")}>
           <JoinRequestsTab cls={cls} onClassChange={setCls} onApproved={reloadRoster} onPendingCount={setPendingJoins} />
         </TabsContent>
       </Tabs>
