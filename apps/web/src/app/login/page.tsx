@@ -97,11 +97,17 @@ export default function LoginPage() {
     () => {
       const mm = gsap.matchMedia();
       mm.add("(prefers-reduced-motion: no-preference)", () => {
+        // fromTo with explicit end values, never from(): from() ends at whatever the element shows
+        // when it starts. When the effect runs twice (StrictMode, or Next re-showing a kept page),
+        // the second run starts while the first one's revert is still being transitioned by CSS
+        // (the shadcn Button has `transition-all`), so from() "ended" the login button invisible.
+        // clearProps hands the styles back to CSS afterwards (hover, active:scale, disabled).
+        const shown = { autoAlpha: 1, x: 0, y: 0, rotate: 0, clearProps: "opacity,visibility,transform" };
         const tl = gsap.timeline({ defaults: { ease: "power3.out" } });
-        tl.from("[data-hero] > *", { autoAlpha: 0, y: 20, duration: 0.6, stagger: 0.07 })
-          .from("[data-form] > *", { autoAlpha: 0, y: 14, duration: 0.5, stagger: 0.05 }, "<0.1")
-          .from("[data-preview]", { autoAlpha: 0, y: 30, rotate: -2, duration: 0.8 }, "<0.2")
-          .from("[data-row]", { autoAlpha: 0, x: -10, duration: 0.35, stagger: 0.08 }, "<0.4");
+        tl.fromTo("[data-hero] > *", { autoAlpha: 0, y: 20 }, { ...shown, duration: 0.6, stagger: 0.07 })
+          .fromTo("[data-form] > *", { autoAlpha: 0, y: 14 }, { ...shown, duration: 0.5, stagger: 0.05 }, "<0.1")
+          .fromTo("[data-preview]", { autoAlpha: 0, y: 30, rotate: -2 }, { ...shown, duration: 0.8 }, "<0.2")
+          .fromTo("[data-row]", { autoAlpha: 0, x: -10 }, { ...shown, duration: 0.35, stagger: 0.08 }, "<0.4");
       });
       return () => mm.revert();
     },
