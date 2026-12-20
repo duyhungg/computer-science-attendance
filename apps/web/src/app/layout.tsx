@@ -1,22 +1,21 @@
 import type { Metadata, Viewport } from "next";
-import { Be_Vietnam_Pro } from "next/font/google";
+import { Inter } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
 
-const font = Be_Vietnam_Pro({
+const font = Inter({
   subsets: ["latin", "vietnamese"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-be-vietnam",
+  variable: "--font-inter",
   display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "Điểm danh khuôn mặt",
+  title: "Điểm danh khuôn mặt | HCMUTE",
   description: "Điểm danh lớp học bằng ảnh",
 };
 
 export const viewport: Viewport = {
-  themeColor: "#4f46e5",
+  themeColor: "#004776",
   width: "device-width",
   initialScale: 1,
 };

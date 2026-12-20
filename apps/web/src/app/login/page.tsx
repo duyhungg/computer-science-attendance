@@ -6,6 +6,7 @@ import { CheckCircle2Icon, Loader2Icon, ScanFaceIcon, ShieldCheckIcon, TimerIcon
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ErrorAlert } from "@/components/app";
+import { Brand } from "@/components/Brand";
 import { GoogleButton } from "@/components/GoogleButton";
 import { GoogleSignupDialog } from "@/components/GoogleSignupDialog";
 import { Button } from "@/components/ui/button";
@@ -141,19 +142,14 @@ export default function LoginPage() {
 
   return (
     <main ref={root} className="grid min-h-dvh lg:grid-cols-[1.1fr_1fr]">
-      <section className="relative hidden overflow-hidden bg-gradient-to-br from-indigo-700 via-indigo-600 to-violet-600 p-10 text-white lg:flex lg:flex-col lg:justify-between">
+      <section className="relative hidden overflow-hidden bg-primary p-10 text-white lg:flex lg:flex-col lg:justify-between">
         <div className="bg-grid absolute inset-0 opacity-40" />
         <div data-hero className="relative space-y-6">
-          <div className="flex items-center gap-2 font-semibold">
-            <span className="grid size-9 place-items-center rounded-lg bg-white/15 ring-1 ring-white/25">
-              <ScanFaceIcon className="size-5" />
-            </span>
-            Điểm danh khuôn mặt
-          </div>
-          <h1 className="max-w-md text-4xl font-semibold leading-tight tracking-tight">
+          <Brand inverted />
+          <h1 className="max-w-md text-4xl leading-tight font-bold tracking-[-0.025em]">
             Điểm danh cả lớp trong vài giây, giảng viên luôn là người chốt.
           </h1>
-          <ul className="space-y-3 text-indigo-100">
+          <ul className="space-y-3 text-white/85">
             {FEATURES.map((f) => (
               <li key={f.text} className="flex items-center gap-3">
                 <f.icon className="size-5 shrink-0 text-emerald-300" />
@@ -171,13 +167,13 @@ export default function LoginPage() {
         <form
           data-form
           onSubmit={submit}
-          className="w-full max-w-sm space-y-5 rounded-2xl border bg-card/95 p-6 shadow-xl shadow-indigo-900/5 backdrop-blur sm:p-8"
+          className="w-full max-w-sm space-y-5 rounded-lg border bg-card p-6 shadow-sm sm:p-8"
         >
           <div className="space-y-1.5">
-            <div className="mb-4 grid size-11 place-items-center rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-md lg:hidden">
-              <ScanFaceIcon className="size-5" />
+            <div className="mb-5 lg:hidden">
+              <Brand />
             </div>
-            <h2 className="text-2xl font-semibold tracking-tight">Đăng nhập</h2>
+            <h2 className="text-2xl font-bold tracking-[-0.025em] text-primary">Đăng nhập</h2>
             <p className="text-sm text-muted-foreground">Sinh viên đăng nhập bằng mã số sinh viên.</p>
           </div>
           <div className="space-y-2">

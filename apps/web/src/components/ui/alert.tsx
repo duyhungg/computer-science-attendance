@@ -11,7 +11,7 @@ const alertVariants = cva(
         destructive: "border-rose-200 bg-rose-50 text-rose-800 [&>svg]:text-rose-600",
         warning: "border-amber-200 bg-amber-50 text-amber-900 [&>svg]:text-amber-600",
         success: "border-emerald-200 bg-emerald-50 text-emerald-900 [&>svg]:text-emerald-600",
-        info: "border-indigo-200 bg-indigo-50 text-indigo-900 [&>svg]:text-indigo-600",
+        info: "border-primary/20 bg-accent text-primary [&>svg]:text-primary",
       },
     },
     defaultVariants: { variant: "default" },

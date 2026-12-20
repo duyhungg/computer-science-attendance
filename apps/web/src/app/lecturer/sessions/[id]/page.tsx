@@ -213,7 +213,7 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
       </Card>
 
       {suggestions.length > 0 && (
-        <Card className="border-indigo-200">
+        <Card className="border-primary/30">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <SparklesIcon className="size-4 text-primary" /> Đề xuất bổ sung

@@ -71,13 +71,13 @@ export function StatTile({
     <Card
       className={cn(
         "gap-2 px-4 py-4",
-        tone === "primary" && "border-transparent bg-gradient-to-br from-indigo-600 to-violet-600 text-white",
+        tone === "primary" && "border-transparent bg-primary text-primary-foreground",
       )}
     >
       <div
         className={cn(
           "flex items-center justify-between text-xs font-medium",
-          tone === "primary" ? "text-indigo-100" : "text-muted-foreground",
+          tone === "primary" ? "text-white/80" : "text-muted-foreground",
         )}
       >
         {label}
@@ -87,7 +87,7 @@ export function StatTile({
         {value === null ? "–" : <CountUp value={value} suffix={suffix} decimals={decimals} />}
       </div>
       {hint && (
-        <div className={cn("text-xs", tone === "primary" ? "text-indigo-100" : "text-muted-foreground")}>{hint}</div>
+        <div className={cn("text-xs", tone === "primary" ? "text-white/80" : "text-muted-foreground")}>{hint}</div>
       )}
     </Card>
   );

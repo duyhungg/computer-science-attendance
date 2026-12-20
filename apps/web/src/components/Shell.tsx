@@ -6,13 +6,13 @@ import {
   KeyRoundIcon,
   LayoutDashboardIcon,
   LogOutIcon,
-  ScanFaceIcon,
   ShieldIcon,
   UploadIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
+import { Brand } from "@/components/Brand";
 import { Reveal } from "@/components/motion";
 import { Button } from "@/components/ui/button";
 import {
@@ -80,13 +80,10 @@ export function Shell({
 
   return (
     <div className="min-h-dvh">
-      <header className="sticky top-0 z-40 border-b bg-card/80 backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4">
-          <Link href={home} className="flex items-center gap-2 font-semibold">
-            <span className="grid size-8 place-items-center rounded-lg bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-sm">
-              <ScanFaceIcon className="size-4.5" />
-            </span>
-            <span className="hidden sm:inline">Điểm danh</span>
+      <header className="sticky top-0 z-40 border-b bg-card/95 shadow-sm backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4">
+          <Link href={home} aria-label="Trang chủ" className="shrink-0">
+            <Brand compact />
           </Link>
           <nav className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
             {nav.map((item) => {
