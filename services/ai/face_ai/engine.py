@@ -37,8 +37,12 @@ class DetectedFace:
 class FaceEngine(Protocol):
     model_version: str
 
-    def analyze(self, image: Image.Image) -> list[DetectedFace]:
-        """Detect, align and embed every face in the image."""
+    def analyze(self, image: Image.Image, *, single_face: bool = False) -> list[DetectedFace]:
+        """Detect, align and embed every face in the image.
+
+        single_face: the image is a close-up of one person (an enrollment selfie). The engine
+        may then use a cheaper detector setting; embeddings stay comparable either way.
+        """
         ...
 
 
@@ -82,7 +86,7 @@ class FakeEngine:
 
     model_version = "fake-1"
 
-    def analyze(self, image: Image.Image) -> list[DetectedFace]:
+    def analyze(self, image: Image.Image, *, single_face: bool = False) -> list[DetectedFace]:
         arr = np.asarray(image.convert("RGB"))
         h, w, _ = arr.shape
         row = arr[h // 2]

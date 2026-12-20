@@ -66,6 +66,18 @@ export function logout(): void {
   hardNavigate("/login");
 }
 
+/** Session expired, or a generated password still to replace: leave for the right page. */
+function redirectIfNeeded(status: number, header: (name: string) => string | null): void {
+  if (status === 401) {
+    clearTokens();
+    if (!window.location.pathname.startsWith("/login")) hardNavigate("/login");
+  }
+  // Accounts with a generated password must choose their own first (enforced by the API).
+  if (status === 403 && header("X-Password-Change-Required") === "1") {
+    if (!window.location.pathname.startsWith("/account/password")) hardNavigate("/account/password");
+  }
+}
+
 export async function api<T>(path: string, init: RequestInit = {}, retry = true): Promise<T> {
   const headers = new Headers(init.headers);
   const token = localStorage.getItem(ACCESS);
@@ -75,14 +87,7 @@ export async function api<T>(path: string, init: RequestInit = {}, retry = true)
   }
   const r = await fetch(`${BASE}${path}`, { ...init, headers });
   if (r.status === 401 && retry && (await refresh())) return api<T>(path, init, false);
-  if (r.status === 401) {
-    clearTokens();
-    if (!window.location.pathname.startsWith("/login")) hardNavigate("/login");
-  }
-  // Accounts with a generated password must choose their own first (enforced by the API).
-  if (r.status === 403 && r.headers.get("X-Password-Change-Required") === "1") {
-    if (!window.location.pathname.startsWith("/account/password")) hardNavigate("/account/password");
-  }
+  redirectIfNeeded(r.status, (name) => r.headers.get(name));
   if (!r.ok) {
     let body: unknown = null;
     try {
@@ -94,6 +99,46 @@ export async function api<T>(path: string, init: RequestInit = {}, retry = true)
   }
   if (r.status === 204) return undefined as T;
   return (await r.json()) as T;
+}
+
+type XhrResult = { status: number; body: unknown; header: (name: string) => string | null };
+
+function postWithProgress(path: string, body: FormData, onProgress: (fraction: number) => void): Promise<XhrResult> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `${BASE}${path}`);
+    const token = localStorage.getItem(ACCESS);
+    if (token) xhr.setRequestHeader("Authorization", `Bearer ${token}`);
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable && e.total > 0) onProgress(e.loaded / e.total);
+    };
+    xhr.onerror = () => reject(new ApiError(0, "Mất kết nối mạng, vui lòng thử lại"));
+    xhr.ontimeout = xhr.onerror;
+    xhr.onload = () => {
+      let parsed: unknown = null;
+      try {
+        parsed = xhr.responseText ? JSON.parse(xhr.responseText) : null;
+      } catch {
+        /* not json */
+      }
+      resolve({ status: xhr.status, body: parsed, header: (name) => xhr.getResponseHeader(name) });
+    };
+    xhr.send(body);
+  });
+}
+
+/** POST a multipart form like api(), reporting upload progress (fetch cannot). */
+export async function upload<T>(
+  path: string,
+  body: FormData,
+  onProgress: (fraction: number) => void,
+  retry = true,
+): Promise<T> {
+  const r = await postWithProgress(path, body, onProgress);
+  if (r.status === 401 && retry && (await refresh())) return upload<T>(path, body, onProgress, false);
+  redirectIfNeeded(r.status, r.header);
+  if (r.status < 200 || r.status >= 300) throw new ApiError(r.status, errorMessage(r.body, r.status));
+  return r.body as T;
 }
 
 export async function login(email: string, password: string): Promise<void> {

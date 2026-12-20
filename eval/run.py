@@ -46,7 +46,8 @@ def main() -> None:
     for idx, code in enumerate(codes):
         embs = []
         for f in sorted((images / "gallery" / code).glob("*")):
-            faces = engine.analyze(load_image(f.read_bytes(), max_side=1280))
+            selfie = load_image(f.read_bytes(), max_side=1280)
+            faces = engine.analyze(selfie, single_face=True)
             if len(faces) == 1:
                 embs.append(faces[0].embedding)
         if embs:

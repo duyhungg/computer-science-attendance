@@ -83,6 +83,9 @@ def test_fake_engine_stripes() -> None:
     assert len(faces) == 2
     again = FakeEngine().analyze(img)
     assert np.allclose(faces[0].embedding, again[0].embedding)
+    # The selfie mode may change detector settings, never the identity space.
+    selfie = FakeEngine().analyze(img, single_face=True)
+    assert np.allclose(faces[0].embedding, selfie[0].embedding)
 
 
 def test_same_student_in_two_photos_counts_once_and_never_shifts_to_another() -> None:

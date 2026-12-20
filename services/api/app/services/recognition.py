@@ -210,7 +210,7 @@ def enroll_faces(db: Session, student_id: int, images: list[bytes]) -> tuple[int
     errors: list[str] = []
     for i, data in enumerate(images, start=1):
         try:
-            faces = eng.analyze(load_image(data, max_side=1280))
+            faces = eng.analyze(load_image(data, max_side=1280), single_face=True)
         except Exception:
             errors.append(f"Ảnh {i}: không đọc được ảnh")
             continue

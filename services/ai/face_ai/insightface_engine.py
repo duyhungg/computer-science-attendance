@@ -7,6 +7,7 @@ Swap the model (or buy a licence) before any commercial deployment.
 from __future__ import annotations
 
 import os
+from typing import Any
 
 import numpy as np
 from PIL import Image
@@ -16,6 +17,8 @@ from face_ai.quality import face_quality
 
 MODEL_NAME = os.environ.get("INSIGHTFACE_MODEL", "buffalo_l")
 DET_SIZE = int(os.environ.get("INSIGHTFACE_DET_SIZE", "1280"))
+# Selfies hold one large face: a small detector input finds it about 5x faster than DET_SIZE.
+SELFIE_DET_SIZE = int(os.environ.get("INSIGHTFACE_SELFIE_DET_SIZE", "640"))
 
 
 def model_version() -> str:
@@ -37,20 +40,38 @@ class InsightFaceEngine:
         self._app.prepare(ctx_id=0, det_size=(DET_SIZE, DET_SIZE))
         self.model_version = model_version()
 
-    def analyze(self, image: Image.Image) -> list[DetectedFace]:
-        faces = self._detect(image, (0, 0))
+    def analyze(self, image: Image.Image, *, single_face: bool = False) -> list[DetectedFace]:
+        size = SELFIE_DET_SIZE if single_face else DET_SIZE
+        faces = self._detect(image, (0, 0), size)
         if not faces:
-            # The detector input is DET_SIZE wide, so a face filling ~40%+ of the frame (a close
-            # selfie) is too big to be found. Retry with the photo shrunk inside a padded canvas.
+            # A face filling ~40%+ of the frame (a close selfie) is too big for the detector to
+            # find. Retry with the photo shrunk inside a padded canvas.
             padded, offset = pad_to_shrink(image)
-            faces = self._detect(padded, offset)
+            faces = self._detect(padded, offset, size)
         return faces
 
-    def _detect(self, image: Image.Image, offset: tuple[int, int]) -> list[DetectedFace]:
+    def _faces(self, bgr: np.ndarray, size: int) -> list[Any]:
+        """FaceAnalysis.get() with a per-call detector input size."""
+        from insightface.app.common import Face
+
+        bboxes, kpss = self._app.det_model.detect(bgr, input_size=(size, size))
+        rec = self._app.models["recognition"]
+        out = []
+        for i in range(bboxes.shape[0]):
+            face = Face(
+                bbox=bboxes[i, 0:4],
+                kps=kpss[i] if kpss is not None else None,
+                det_score=bboxes[i, 4],
+            )
+            rec.get(bgr, face)
+            out.append(face)
+        return out
+
+    def _detect(self, image: Image.Image, offset: tuple[int, int], size: int) -> list[DetectedFace]:
         bgr = np.asarray(image.convert("RGB"))[:, :, ::-1].copy()
         ox, oy = offset
         results: list[DetectedFace] = []
-        for f in self._app.get(bgr):
+        for f in self._faces(bgr, size):
             x1, y1, x2, y2 = (float(v) for v in f.bbox)
             results.append(
                 DetectedFace(

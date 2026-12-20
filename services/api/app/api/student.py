@@ -20,7 +20,7 @@ from app.models import (
     FaceProfile,
     Student,
 )
-from app.queue import enqueue
+from app.queue import ENROLLMENT_QUEUE, enqueue
 from app.schemas import (
     AppealIn,
     AppealOut,
@@ -127,7 +127,7 @@ async def enroll_face(
     job.storage_keys = keys
     audit(db, user.id, "enroll_face", "student", st.id, after={"job": job.id})
     db.commit()
-    enqueue(recognition.process_enrollment, job.id)
+    enqueue(recognition.process_enrollment, job.id, queue=ENROLLMENT_QUEUE)
     db.refresh(job)
     return job
 

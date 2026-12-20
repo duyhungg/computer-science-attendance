@@ -37,7 +37,8 @@ import {
 } from "@/components/ui/dialog";
 import { Progress } from "@/components/ui/progress";
 import { Textarea } from "@/components/ui/textarea";
-import { api } from "@/lib/api";
+import { api, upload } from "@/lib/api";
+import { shrinkImage } from "@/lib/image";
 import { attendanceRate, formatClock, formatTime } from "@/lib/labels";
 import type { AppealOut, Me, MyAttendanceRow } from "@/lib/types";
 import { APPEAL_STATE } from "@/components/appeals";
@@ -189,6 +190,7 @@ function StudentHome({ me }: { me: Me }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<null | "consent" | "enroll" | "revoke">(null);
   const [progress, setProgress] = useState(0);
+  const [stage, setStage] = useState("");
   const [appealFor, setAppealFor] = useState<MyAttendanceRow | null>(null);
 
   const load = useCallback(
@@ -228,17 +230,23 @@ function StudentHome({ me }: { me: Me }) {
   }
 
   async function enroll() {
-    const fd = new FormData();
-    files.forEach((f) => fd.append("files", f));
     await act(
       "enroll",
       async () => {
-        setProgress(10);
-        const job = await api<{ id: number }>("/students/me/face-enrollment", { method: "POST", body: fd });
+        setStage("Đang nén ảnh…");
+        setProgress(2);
+        const small = await Promise.all(files.map((f) => shrinkImage(f)));
+        const fd = new FormData();
+        small.forEach((f) => fd.append("files", f));
+        setStage("Đang tải ảnh lên…");
+        const job = await upload<{ id: number }>("/students/me/face-enrollment", fd, (p) =>
+          setProgress(Math.round(5 + p * 55)),
+        );
         // The worker processes selfies in the background; wait up to ~2 minutes.
-        for (let i = 0; i < 60; i++) {
-          await sleep(2000);
-          setProgress(Math.min(95, 20 + i * 4));
+        setStage("Đang kiểm tra khuôn mặt…");
+        for (let i = 0; i < 120; i++) {
+          await sleep(1000);
+          setProgress(Math.min(95, 62 + i * 3));
           const st = await api<EnrollStatus>("/students/me/face-enrollment");
           if (st.last_job?.id === job.id && st.last_job.status !== "pending") {
             if (st.last_job.status === "failed") throw new Error(st.last_job.message ?? "Ảnh không hợp lệ");
@@ -338,7 +346,9 @@ function StudentHome({ me }: { me: Me }) {
                 {busy === "enroll" && (
                   <div className="space-y-1.5">
                     <Progress value={progress} />
-                    <p className="text-xs text-muted-foreground">Đang kiểm tra ảnh…</p>
+                    <p className="text-xs text-muted-foreground" aria-live="polite">
+                      {stage}
+                    </p>
                   </div>
                 )}
                 <div className="flex flex-wrap gap-2">

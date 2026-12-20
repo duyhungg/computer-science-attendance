@@ -5,8 +5,16 @@ from typing import Any
 
 from app.core.config import get_settings
 
+# A student waiting on their selfies should not queue behind class photos: workers take
+# jobs from these queues in this order.
+ENROLLMENT_QUEUE = "enrollment"
+DEFAULT_QUEUE = "attendance"
+QUEUES = (ENROLLMENT_QUEUE, DEFAULT_QUEUE)
 
-def enqueue(func: Callable[..., Any], *args: Any) -> None:
+
+def enqueue(func: Callable[..., Any], *args: Any, queue: str = DEFAULT_QUEUE) -> None:
+    if queue not in QUEUES:
+        raise ValueError(f"unknown queue {queue}")
     s = get_settings()
     if s.queue_backend == "sync":
         func(*args)
@@ -14,6 +22,4 @@ def enqueue(func: Callable[..., Any], *args: Any) -> None:
     from redis import Redis
     from rq import Queue
 
-    Queue("attendance", connection=Redis.from_url(s.redis_url)).enqueue(
-        func, *args, job_timeout=600
-    )
+    Queue(queue, connection=Redis.from_url(s.redis_url)).enqueue(func, *args, job_timeout=600)
