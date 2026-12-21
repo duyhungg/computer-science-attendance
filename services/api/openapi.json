@@ -578,6 +578,45 @@
       }
      }
     }
+   },
+   "delete": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Delete User",
+    "description": "Delete an account with no attendance history; otherwise 409 (lock it instead).",
+    "operationId": "delete_user_api_v1_admin_users__user_id__delete",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "user_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "User Id"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
    }
   },
   "/api/v1/admin/classes/{class_id}": {
@@ -781,7 +820,7 @@
      "lecturer"
     ],
     "summary": "Create Class",
-    "description": "Create a class by hand; students are then added one by one or pasted as a list.",
+    "description": "Create a class by hand; students are then added one by one or pasted as a list.\n\nA lecturer creates their own class; an admin picks the lecturer (or teaches it themselves,\nas with an Excel import).",
     "operationId": "create_class_api_v1_classes_post",
     "requestBody": {
      "content": {
@@ -4679,6 +4718,17 @@
       "type": "boolean",
       "title": "Detect Left Early",
       "default": false
+     },
+     "lecturer_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Lecturer Id"
      }
     },
     "type": "object",

@@ -184,7 +184,11 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete User
+         * @description Delete an account with no attendance history; otherwise 409 (lock it instead).
+         */
+        delete: operations["delete_user_api_v1_admin_users__user_id__delete"];
         options?: never;
         head?: never;
         /**
@@ -244,6 +248,9 @@ export interface paths {
         /**
          * Create Class
          * @description Create a class by hand; students are then added one by one or pasted as a list.
+         *
+         *     A lecturer creates their own class; an admin picks the lecturer (or teaches it themselves,
+         *     as with an Excel import).
          */
         post: operations["create_class_api_v1_classes_post"];
         delete?: never;
@@ -1545,6 +1552,8 @@ export interface components {
              * @default false
              */
             detect_left_early: boolean;
+            /** Lecturer Id */
+            lecturer_id?: number | null;
         };
         /** MeOut */
         MeOut: {
@@ -2410,6 +2419,35 @@ export interface operations {
                         [key: string]: unknown;
                     };
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_user_api_v1_admin_users__user_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

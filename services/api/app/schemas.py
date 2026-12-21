@@ -105,6 +105,8 @@ class LecturerClassCreate(BaseModel):
     semester_end: date
     late_after_minutes: int = Field(default=10, ge=0, le=120)
     detect_left_early: bool = False
+    # Admin only: who teaches it (an active lecturer). Default, and always for a lecturer: oneself.
+    lecturer_id: int | None = None
 
 
 class ClassOut(ORM):

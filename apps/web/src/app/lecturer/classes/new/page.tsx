@@ -3,7 +3,7 @@
 import { ArrowLeftIcon, Loader2Icon, PlusIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ErrorAlert, PageHeader } from "@/components/app";
 import { Shell } from "@/components/Shell";
@@ -13,9 +13,19 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api } from "@/lib/api";
-import type { ClassOut } from "@/lib/types";
+import type { AdminUserPage, ClassOut, Me } from "@/lib/types";
 
-function NewClass() {
+function NewClass({ me }: { me: Me }) {
+  const isAdmin = me.role === "admin";
+  // Admin: whose class this is. "" = the admin teaches it, as with an Excel import.
+  const [lecturerId, setLecturerId] = useState("");
+  const [lecturers, setLecturers] = useState<AdminUserPage["items"]>([]);
+  useEffect(() => {
+    if (!isAdmin) return;
+    api<AdminUserPage>("/admin/users?role=lecturer&limit=100")
+      .then((p) => setLecturers(p.items.filter((u) => u.is_active)))
+      .catch(() => setLecturers([]));
+  }, [isAdmin]);
   const router = useRouter();
   const [form, setForm] = useState({
     course_code: "",
@@ -43,6 +53,7 @@ function NewClass() {
           semester_end: form.semester_end,
           late_after_minutes: Number(form.late_after_minutes) || 0,
           detect_left_early: form.detect_left_early,
+          lecturer_id: isAdmin && lecturerId ? Number(lecturerId) : null,
         }),
       });
       toast.success("Đã tạo lớp. Thêm sinh viên vào lớp ngay bên dưới.");
@@ -76,6 +87,24 @@ function NewClass() {
               <Label htmlFor="name">Tên lớp</Label>
               <Input id="name" required maxLength={255} placeholder="vd: Khoa học máy tính" value={form.name} onChange={set("name")} />
             </div>
+            {isAdmin && (
+              <div className="space-y-2 sm:col-span-2">
+                <Label htmlFor="lecturer">Giảng viên phụ trách</Label>
+                <select
+                  id="lecturer"
+                  value={lecturerId}
+                  onChange={(e) => setLecturerId(e.target.value)}
+                  className="h-9 w-full rounded-md border bg-transparent px-3 text-sm shadow-xs"
+                >
+                  <option value="">Tôi (quản trị) phụ trách</option>
+                  {lecturers.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.full_name} ({u.email})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
             <div className="space-y-2">
               <Label htmlFor="semester_end">Kết thúc học kỳ</Label>
               <Input id="semester_end" type="date" required value={form.semester_end} onChange={set("semester_end")} />
@@ -110,5 +139,5 @@ function NewClass() {
 }
 
 export default function NewClassPage() {
-  return <Shell role="lecturer">{() => <NewClass />}</Shell>;
+  return <Shell role="lecturer">{(me) => <NewClass me={me} />}</Shell>;
 }

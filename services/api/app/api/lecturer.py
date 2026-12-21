@@ -20,6 +20,7 @@ from app.models import (
     SessionPhoto,
     Student,
     SuggestionStatus,
+    User,
 )
 from app.queue import enqueue
 from app.schemas import (
@@ -114,13 +115,22 @@ async def _parse_upload(file: UploadFile) -> ParsedRoster:
 
 @router.post("/classes", response_model=ClassOut, status_code=201)
 def create_class(body: LecturerClassCreate, db: DB, user: LecturerUser) -> Class:
-    """Create a class by hand; students are then added one by one or pasted as a list."""
-    if user.role != Role.LECTURER:
-        raise forbidden("Admin tạo lớp qua /admin/classes và chọn giảng viên")
+    """Create a class by hand; students are then added one by one or pasted as a list.
+
+    A lecturer creates their own class; an admin picks the lecturer (or teaches it themselves,
+    as with an Excel import).
+    """
+    lecturer_id = body.lecturer_id or user.id
+    if lecturer_id != user.id:
+        if user.role != Role.ADMIN:
+            raise forbidden("Giảng viên chỉ tạo được lớp của chính mình")
+        lecturer = db.get(User, lecturer_id)
+        if lecturer is None or lecturer.role != Role.LECTURER or not lecturer.is_active:
+            raise bad_request("Người được chọn không phải giảng viên đang hoạt động")
     if body.semester_end < date.today():
         # Photos of a class are deleted N days after its semester ends.
         raise bad_request("Ngày kết thúc học kỳ đã qua")
-    cls = Class(**body.model_dump(), lecturer_id=user.id)
+    cls = Class(**body.model_dump(exclude={"lecturer_id"}), lecturer_id=lecturer_id)
     db.add(cls)
     db.flush()
     audit(db, user.id, "create", "class", cls.id)

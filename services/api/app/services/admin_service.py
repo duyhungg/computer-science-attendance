@@ -2,11 +2,25 @@
 
 from __future__ import annotations
 
-from sqlalchemy import func, or_, select
+from typing import Any
+
+from sqlalchemy import Select, delete, func, or_, select, update
 from sqlalchemy.orm import Session, aliased
 
-from app.core.errors import bad_request, not_found
-from app.models import AuditLog, Class, Enrollment, Role, Student, User
+from app.core.errors import bad_request, conflict, not_found
+from app.models import (
+    Appeal,
+    AttendanceRecord,
+    AuditLog,
+    Class,
+    Enrollment,
+    EnrollmentJob,
+    MatchSuggestion,
+    Role,
+    RoundMark,
+    Student,
+    User,
+)
 from app.schemas import (
     AdminClassOut,
     AdminUserOut,
@@ -16,6 +30,7 @@ from app.schemas import (
     AuditLogPage,
 )
 from app.services.audit import audit
+from app.storage import get_storage
 
 
 def _like(q: str) -> str:
@@ -81,6 +96,59 @@ def update_user(db: Session, admin: User, user_id: int, body: AdminUserUpdate) -
         audit(db, admin.id, "update", "user", user.id, before=before, after=after)
     db.commit()
     return _user_out(user, user.student.student_code if user.student else None)
+
+
+def _exists(db: Session, query: Select[Any]) -> bool:
+    return db.scalar(select(query.exists())) is True
+
+
+def delete_user(db: Session, admin: User, user_id: int) -> None:
+    """Delete an account that holds no attendance history (e.g. added with a wrong email).
+
+    Attendance is a record of the class: an account that teaches a class, has attendance data,
+    or made attendance decisions is refused; lock it instead. A student's face data, consents,
+    class memberships and join requests go with the account.
+    """
+    user = _get_user(db, user_id)
+    if user.id == admin.id:
+        raise bad_request("Không thể tự xoá tài khoản của chính mình")
+    taught = db.scalar(select(func.count(Class.id)).where(Class.lecturer_id == user.id)) or 0
+    if taught:
+        raise conflict(
+            f"Tài khoản đang phụ trách {taught} lớp. Chuyển lớp cho giảng viên khác "
+            "(tab Lớp học) trước khi xoá."
+        )
+    decided = (
+        _exists(db, select(RoundMark).where(RoundMark.confirmed_by == user.id))
+        or _exists(db, select(AttendanceRecord).where(AttendanceRecord.overridden_by == user.id))
+        or _exists(db, select(MatchSuggestion).where(MatchSuggestion.decided_by == user.id))
+        or _exists(db, select(Appeal).where(Appeal.resolved_by == user.id))
+    )
+    student = user.student
+    has_attendance = student is not None and (
+        _exists(db, select(AttendanceRecord).where(AttendanceRecord.student_id == student.id))
+        or _exists(db, select(RoundMark).where(RoundMark.student_id == student.id))
+        or _exists(db, select(Appeal).where(Appeal.student_id == student.id))
+    )
+    if decided or has_attendance:
+        raise conflict(
+            "Tài khoản đã có dữ liệu điểm danh nên không xoá được (cần giữ lịch sử của lớp). "
+            "Hãy khoá tài khoản thay vì xoá."
+        )
+    before = {"role": user.role, "had_student_profile": student is not None}
+    if student is not None:
+        # Selfies still waiting for the worker: delete the files, the rows go with the student.
+        storage = get_storage()
+        for job in db.scalars(select(EnrollmentJob).where(EnrollmentJob.student_id == student.id)):
+            for key in job.storage_keys:
+                storage.delete(key)
+    # The audit trail keeps what was done; the actor of this account's own entries becomes unknown.
+    db.execute(update(AuditLog).where(AuditLog.actor_id == user.id).values(actor_id=None))
+    db.expunge_all()
+    # The database cascades the student profile, face data, consents, enrollments and requests.
+    db.execute(delete(User).where(User.id == user_id))
+    audit(db, admin.id, "delete", "user", user_id, before=before)
+    db.commit()
 
 
 def list_classes(db: Session, q: str | None) -> list[AdminClassOut]:

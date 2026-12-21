@@ -103,6 +103,12 @@ def update_user(user_id: int, body: AdminUserUpdate, db: DB, admin: AdminUser) -
     return admin_service.update_user(db, admin, user_id, body)
 
 
+@router.delete("/users/{user_id}", status_code=204)
+def delete_user(user_id: int, db: DB, admin: AdminUser) -> None:
+    """Delete an account with no attendance history; otherwise 409 (lock it instead)."""
+    admin_service.delete_user(db, admin, user_id)
+
+
 @router.get("/classes", response_model=list[AdminClassOut])
 def list_classes(
     db: DB, admin: AdminUser, q: Annotated[str | None, Query(max_length=100)] = None

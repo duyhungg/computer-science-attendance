@@ -7,6 +7,7 @@ import {
   PencilIcon,
   PlusIcon,
   SearchIcon,
+  Trash2Icon,
   UnlockIcon,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
@@ -196,6 +197,11 @@ export function UsersTab({ meId }: { meId: number }) {
     return act(() => api(`/admin/users/${u.id}`, { method: "PATCH", body: JSON.stringify(body) }), ok);
   }
 
+  function remove(u: AdminUser) {
+    if (!window.confirm(`Xoá hẳn tài khoản ${u.full_name} (${u.email})? Không hoàn tác được.`)) return;
+    void act(() => api(`/admin/users/${u.id}`, { method: "DELETE" }), "Đã xoá tài khoản");
+  }
+
   return (
     <Card>
       <CardHeader className="space-y-3">
@@ -282,6 +288,9 @@ export function UsersTab({ meId }: { meId: number }) {
                                   <UnlockIcon /> Mở khoá
                                 </DropdownMenuItem>
                               )}
+                              <DropdownMenuItem className="text-destructive" onSelect={() => remove(u)}>
+                                <Trash2Icon /> Xoá tài khoản
+                              </DropdownMenuItem>
                             </>
                           )}
                         </DropdownMenuContent>

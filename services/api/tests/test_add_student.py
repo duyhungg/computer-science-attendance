@@ -149,7 +149,9 @@ def test_manual_class_rules(client, admin_headers) -> None:
     class_id, lect = setup_class(client, admin_headers)
     assert new_class(client, lect, semester_end="2000-01-01").status_code == 400
     assert new_class(client, lect, course_code="").status_code == 422
-    assert new_class(client, admin_headers).status_code == 403  # admin picks a lecturer elsewhere
+    # A lecturer cannot create a class for someone else (only an admin picks the lecturer).
+    admin_id = client.get(f"{API}/auth/me", headers=admin_headers).json()["id"]
+    assert new_class(client, lect, lecturer_id=admin_id).status_code == 403
     student = login(client, "sv1@school.edu")
     assert new_class(client, student).status_code == 403
     rows = {"students": [{"student_code": "SV500", "full_name": "x"}]}
