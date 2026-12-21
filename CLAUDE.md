@@ -83,7 +83,7 @@ Dữ liệu khuôn mặt là dữ liệu cá nhân nhạy cảm (Luật Bảo v�
 - Bucket ảnh private; trả ảnh cho client bằng presigned URL hết hạn ≤ 5 phút.
 - Phân quyền theo vai trò **và** theo lớp: giảng viên chỉ thấy lớp mình dạy, sinh viên chỉ thấy dữ liệu của mình. Mọi endpoint phải kiểm tra quyền ở tầng service, có test cho trường hợp bị từ chối.
 - Upload: chỉ JPEG/PNG/HEIC, tối đa 10 MB/ảnh, kiểm tra magic bytes, không tin extension.
-- Rate limit cho login và upload; mật khẩu hash bằng argon2/bcrypt; JWT access ngắn hạn + refresh token.
+- Rate limit cho login và upload; đăng nhập chỉ bằng Google, không lưu mật khẩu (ADR 0006); JWT access ngắn hạn + refresh token.
 - Mọi thay đổi điểm danh ghi `audit_logs` (ai, lúc nào, trước, sau).
 
 ## 7. Quy tắc code

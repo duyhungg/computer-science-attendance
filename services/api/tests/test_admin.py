@@ -2,17 +2,13 @@
 
 from fastapi.testclient import TestClient
 
-from tests.conftest import login
+from tests.conftest import login, tokens
 from tests.test_flow import API, setup_class
-
-
-def raw_login(client: TestClient, username: str, password: str):  # type: ignore[no-untyped-def]
-    return client.post(f"{API}/auth/login", data={"username": username, "password": password})
 
 
 def test_admin_manages_accounts(client: TestClient, admin_headers) -> None:
     class_id, gv = setup_class(client, admin_headers)
-    sv1 = login(client, "sv1@school.edu", "student-123")
+    sv1 = login(client, "sv1@school.edu")
     users = client.get(f"{API}/admin/users", headers=admin_headers).json()
     assert users["total"] == 6  # admin, lecturer, 4 students
     page = client.get(f"{API}/admin/users", headers=admin_headers, params={"q": "sv00"}).json()
@@ -25,16 +21,15 @@ def test_admin_manages_accounts(client: TestClient, admin_headers) -> None:
     admin_id = client.get(f"{API}/auth/me", headers=admin_headers).json()["id"]
 
     # Lock: the student's open session and refresh token stop working at once.
-    refresh = raw_login(client, "sv1@school.edu", "student-123").json()["refresh_token"]
+    refresh = tokens("sv1@school.edu")["refresh_token"]
     r = client.patch(
         f"{API}/admin/users/{s1['id']}", headers=admin_headers, json={"is_active": False}
     )
     assert r.status_code == 200 and r.json()["is_active"] is False
     assert client.get(f"{API}/auth/me", headers=sv1).status_code == 401
-    assert raw_login(client, "sv1@school.edu", "student-123").status_code == 401
     assert client.post(f"{API}/auth/refresh", json={"refresh_token": refresh}).status_code == 401
     client.patch(f"{API}/admin/users/{s1['id']}", headers=admin_headers, json={"is_active": True})
-    assert raw_login(client, "sv1@school.edu", "student-123").status_code == 200
+    assert client.get(f"{API}/auth/me", headers=login(client, "sv1@school.edu")).status_code == 200
     me_lock = {"is_active": False}
     assert (
         client.patch(
@@ -57,47 +52,25 @@ def test_admin_manages_accounts(client: TestClient, admin_headers) -> None:
     }
     assert roster["SV001"]["full_name"] == "Lê Văn Một"
 
-    # Reset password: a temporary one, to be changed at the next sign-in.
-    r = client.post(f"{API}/admin/users/{s1['id']}/reset-password", headers=admin_headers)
-    assert r.status_code == 200
-    temp = r.json()["password"]
-    assert raw_login(client, "sv1@school.edu", "student-123").status_code == 401
-    h = login(client, "sv1@school.edu", temp)
-    assert client.get(f"{API}/auth/me", headers=h).json()["must_change_password"] is True
-    assert (
-        client.post(
-            f"{API}/admin/users/{admin_id}/reset-password", headers=admin_headers
-        ).status_code
-        == 400
-    )
-
-    # Accounts handed out with a temporary password.
+    # A lecturer is added by email only: they sign in with Google (ADR 0006).
     r = client.post(
         f"{API}/admin/users",
         headers=admin_headers,
-        json={
-            "email": "gv2@school.edu",
-            "password": "temporary-1",
-            "full_name": "Cô B",
-            "role": "lecturer",
-            "must_change_password": True,
-        },
+        json={"email": "GV2@School.edu", "full_name": "Cô B", "role": "lecturer"},
     )
-    assert r.status_code == 201
-    gv2 = login(client, "gv2@school.edu", "temporary-1")
-    assert client.get(f"{API}/auth/me", headers=gv2).json()["must_change_password"] is True
+    assert r.status_code == 201, r.text
+    assert r.json()["email"] == "gv2@school.edu" and "password" not in r.json()
+    dup = {"email": "gv2@school.edu", "full_name": "Cô C", "role": "lecturer"}
+    assert client.post(f"{API}/admin/users", headers=admin_headers, json=dup).status_code == 409
 
     # Nobody but an admin gets in.
-    for h in (gv, login(client, "sv2@school.edu", "student-123")):
+    for h in (gv, login(client, "sv2@school.edu")):
         assert client.get(f"{API}/admin/users", headers=h).status_code == 403
         assert (
             client.patch(f"{API}/admin/users/{s1['id']}", headers=h, json=me_lock).status_code
             == 403
         )
-        assert (
-            client.post(f"{API}/admin/users/{s1['id']}/reset-password", headers=h).status_code
-            == 403
-        )
+        assert client.post(f"{API}/admin/users", headers=h, json=dup).status_code == 403
         assert client.get(f"{API}/admin/classes", headers=h).status_code == 403
         assert client.get(f"{API}/admin/audit-logs", headers=h).status_code == 403
     assert lect["role"] == "lecturer"
@@ -110,12 +83,11 @@ def test_admin_moves_a_class_and_reads_the_audit_log(client: TestClient, admin_h
         headers=admin_headers,
         json={
             "email": "gv2@school.edu",
-            "password": "lecturer-456",
             "full_name": "Cô B",
             "role": "lecturer",
         },
     ).json()
-    gv2 = login(client, "gv2@school.edu", "lecturer-456")
+    gv2 = login(client, "gv2@school.edu")
     (c,) = client.get(f"{API}/admin/classes", headers=admin_headers).json()
     assert c["students"] == 4 and c["lecturer_name"] == "Thầy A"
     assert (

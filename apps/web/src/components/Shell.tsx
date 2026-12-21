@@ -3,15 +3,14 @@
 import {
   ChevronDownIcon,
   GraduationCapIcon,
-  KeyRoundIcon,
   LayoutDashboardIcon,
   LogOutIcon,
   ShieldIcon,
   UploadIcon,
 } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useEffect, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
+import type { ReactNode } from "react";
 import { Brand } from "@/components/Brand";
 import { Reveal } from "@/components/motion";
 import { Button } from "@/components/ui/button";
@@ -53,15 +52,9 @@ export function Shell({
   role: "admin" | "lecturer" | "student" | "any";
 }) {
   const { me, loading } = useMe();
-  const router = useRouter();
   const pathname = usePathname();
 
-  const mustChange = me?.must_change_password && !pathname.startsWith("/account/password");
-  useEffect(() => {
-    if (mustChange) router.replace("/account/password");
-  }, [mustChange, router]);
-
-  if (loading || !me || mustChange) {
+  if (loading || !me) {
     return (
       <div className="mx-auto max-w-6xl space-y-4 px-4 py-8">
         <Skeleton className="h-8 w-56" />
@@ -122,9 +115,6 @@ export function Shell({
                 </div>
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={() => router.push("/account/password")}>
-                <KeyRoundIcon /> Tài khoản & bảo mật
-              </DropdownMenuItem>
               <DropdownMenuItem onSelect={logout}>
                 <LogOutIcon /> Đăng xuất
               </DropdownMenuItem>

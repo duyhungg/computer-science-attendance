@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckIcon, CopyIcon, DownloadIcon, Loader2Icon, UserPlusIcon } from "lucide-react";
+import { Loader2Icon, UserPlusIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { ErrorAlert } from "@/components/app";
@@ -18,7 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import { api, csvCell } from "@/lib/api";
+import { api } from "@/lib/api";
 import type { AddStudentsResult, ImportedAccount } from "@/lib/types";
 
 type Row = { student_code: string; full_name: string; email: string | null };
@@ -51,20 +51,7 @@ export function parseStudentLines(text: string): { rows: Row[]; bad: string[] } 
   return { rows, bad };
 }
 
-function downloadAccounts(accounts: ImportedAccount[]): void {
-  const rows = [["MSSV", "Họ tên", "Tài khoản", "Mật khẩu", "Email"]];
-  for (const a of accounts) rows.push([a.student_code, a.full_name, a.login, a.password ?? "(đã có tài khoản)", a.email ?? ""]);
-  // BOM so Excel opens the Vietnamese text as UTF-8
-  const csv = "\uFEFF" + rows.map((r) => r.map(csvCell).join(",")).join("\r\n");
-  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = "tai-khoan-sinh-vien.csv";
-  a.click();
-  URL.revokeObjectURL(url);
-}
-
-/** Add students to an existing class by hand. New accounts' passwords are shown once, here. */
+/** Add students to an existing class by hand. They sign in with Google (ADR 0006). */
 export function AddStudentDialog({ classId, onAdded }: { classId: string; onAdded: () => void }) {
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState("one");
@@ -76,7 +63,6 @@ export function AddStudentDialog({ classId, onAdded }: { classId: string; onAdde
   const [error, setError] = useState<string | null>(null);
   const [single, setSingle] = useState<ImportedAccount | null>(null);
   const [bulk, setBulk] = useState<AddStudentsResult | null>(null);
-  const [copied, setCopied] = useState(false);
   const parsed = useMemo(() => parseStudentLines(pasted), [pasted]);
 
   function toggle(next: boolean) {
@@ -89,7 +75,6 @@ export function AddStudentDialog({ classId, onAdded }: { classId: string; onAdde
       setError(null);
       setSingle(null);
       setBulk(null);
-      setCopied(false);
     }
   }
 
@@ -132,11 +117,6 @@ export function AddStudentDialog({ classId, onAdded }: { classId: string; onAdde
     }
   }
 
-  async function copy(r: ImportedAccount) {
-    await navigator.clipboard.writeText(`Đăng nhập: ${r.login}\nMật khẩu tạm: ${r.password ?? ""}`);
-    setCopied(true);
-  }
-
   const done = single ?? bulk;
   return (
     <>
@@ -149,41 +129,25 @@ export function AddStudentDialog({ classId, onAdded }: { classId: string; onAdde
             <DialogTitle>{done ? "Kết quả thêm sinh viên" : "Thêm sinh viên vào lớp"}</DialogTitle>
             <DialogDescription>
               {done
-                ? "Mật khẩu tạm chỉ hiện một lần. Sinh viên phải đổi mật khẩu ở lần đăng nhập đầu."
-                : "Sinh viên chưa có tài khoản sẽ được tạo tài khoản mới với mật khẩu tạm."}
+                ? "Sinh viên đăng nhập bằng nút Google với email tài khoản của mình."
+                : "Sinh viên chưa có tài khoản sẽ được tạo tài khoản mới; sinh viên đăng nhập bằng Google, không cần mật khẩu."}
             </DialogDescription>
           </DialogHeader>
 
           {single && (
             <div className="space-y-3 text-sm">
-              {single.password ? (
-                <Alert variant="info">
-                  <AlertDescription className="space-y-1">
-                    <p>
-                      Đăng nhập: <span className="font-mono font-medium">{single.login}</span>
-                    </p>
-                    <p>
-                      Mật khẩu tạm: <span className="font-mono font-medium">{single.password}</span>
-                    </p>
-                  </AlertDescription>
-                </Alert>
-              ) : (
-                <p className="text-muted-foreground">
-                  {single.full_name} ({single.student_code}) đã có tài khoản từ trước, dùng tài khoản đó để đăng nhập.
-                </p>
-              )}
+              <p>
+                {single.created
+                  ? `Đã tạo tài khoản và thêm ${single.full_name} (${single.student_code}) vào lớp.`
+                  : `${single.full_name} (${single.student_code}) đã có tài khoản từ trước, đã được thêm vào lớp.`}
+              </p>
               {single.email && (
                 <p className="text-muted-foreground">
-                  Email tài khoản: <span className="font-medium text-foreground">{single.email}</span>. Nếu đây là email Google
-                  của sinh viên, sinh viên có thể bấm “Đăng nhập với Google” ngay.
+                  Email đăng nhập: <span className="font-medium text-foreground">{single.email}</span>. Sinh viên bấm “Đăng nhập với
+                  Google” và chọn đúng email này (hoặc email trường có MSSV).
                 </p>
               )}
               <DialogFooter>
-                {single.password && (
-                  <Button type="button" variant="outline" onClick={() => void copy(single)}>
-                    {copied ? <CheckIcon /> : <CopyIcon />} {copied ? "Đã sao chép" : "Sao chép thông tin"}
-                  </Button>
-                )}
                 <Button type="button" onClick={() => toggle(false)}>
                   Xong
                 </Button>
@@ -195,7 +159,7 @@ export function AddStudentDialog({ classId, onAdded }: { classId: string; onAdde
             <div className="space-y-3 text-sm">
               <p>
                 Đã thêm <span className="font-semibold">{bulk.added.length}</span> sinh viên
-                {bulk.added.some((a) => a.password) && `, trong đó ${bulk.added.filter((a) => a.password).length} tài khoản mới`}.
+                {bulk.added.some((a) => a.created) && `, trong đó ${bulk.added.filter((a) => a.created).length} tài khoản mới`}.
               </p>
               {bulk.errors.length > 0 && (
                 <Alert variant="destructive">
@@ -212,11 +176,6 @@ export function AddStudentDialog({ classId, onAdded }: { classId: string; onAdde
                 </Alert>
               )}
               <DialogFooter>
-                {bulk.added.length > 0 && (
-                  <Button type="button" variant="outline" onClick={() => downloadAccounts(bulk.added)}>
-                    <DownloadIcon /> Tải danh sách tài khoản (CSV)
-                  </Button>
-                )}
                 <Button type="button" onClick={() => toggle(false)}>
                   Xong
                 </Button>

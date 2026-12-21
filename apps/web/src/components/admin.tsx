@@ -1,8 +1,6 @@
 "use client";
 
 import {
-  CopyIcon,
-  KeyRoundIcon,
   Loader2Icon,
   LockIcon,
   MoreHorizontalIcon,
@@ -62,43 +60,7 @@ function SearchBox({ value, onChange, placeholder }: { value: string; onChange: 
   );
 }
 
-function randomPassword(): string {
-  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
-  const bytes = crypto.getRandomValues(new Uint8Array(12));
-  return Array.from(bytes, (b) => alphabet[b % alphabet.length]).join("");
-}
-
-/** A temporary password is shown once: copy it and hand it over. */
-function PasswordDialog({ shown, onClose }: { shown: { who: string; password: string } | null; onClose: () => void }) {
-  return (
-    <Dialog open={!!shown} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Mật khẩu tạm thời</DialogTitle>
-          <DialogDescription>
-            Gửi cho {shown?.who}. Mật khẩu chỉ hiện một lần; người dùng phải đổi mật khẩu khi đăng nhập.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="flex items-center gap-2 rounded-lg border bg-muted/50 p-3 font-mono text-lg tracking-wider">
-          <span className="flex-1 select-all">{shown?.password}</span>
-          <Button
-            size="icon"
-            variant="ghost"
-            aria-label="Sao chép"
-            onClick={() => shown && void navigator.clipboard.writeText(shown.password).then(() => toast.success("Đã sao chép"))}
-          >
-            <CopyIcon />
-          </Button>
-        </div>
-        <DialogFooter>
-          <Button onClick={onClose}>Xong</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function CreateUserDialog({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated: (who: string, password: string) => void }) {
+function CreateUserDialog({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated: (who: string) => void }) {
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent>{open && <CreateUserForm onClose={onClose} onCreated={onCreated} />}</DialogContent>
@@ -106,7 +68,8 @@ function CreateUserDialog({ open, onClose, onCreated }: { open: boolean; onClose
   );
 }
 
-function CreateUserForm({ onClose, onCreated }: { onClose: () => void; onCreated: (who: string, password: string) => void }) {
+/** An account is an email: the person signs in with Google using it (ADR 0006). */
+function CreateUserForm({ onClose, onCreated }: { onClose: () => void; onCreated: (who: string) => void }) {
   const [role, setRole] = useState<"lecturer" | "admin" | "student">("lecturer");
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
@@ -118,7 +81,6 @@ function CreateUserForm({ onClose, onCreated }: { onClose: () => void; onCreated
     e.preventDefault();
     setBusy(true);
     setError(null);
-    const password = randomPassword();
     try {
       await api("/admin/users", {
         method: "POST",
@@ -127,11 +89,9 @@ function CreateUserForm({ onClose, onCreated }: { onClose: () => void; onCreated
           full_name: name.trim(),
           role,
           student_code: role === "student" ? code.trim() : null,
-          password,
-          must_change_password: true,
         }),
       });
-      onCreated(`${name.trim()} (${email.trim()})`, password);
+      onCreated(`${name.trim()} (${email.trim().toLowerCase()})`);
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -142,8 +102,10 @@ function CreateUserForm({ onClose, onCreated }: { onClose: () => void; onCreated
   return (
     <form onSubmit={submit} className="space-y-4">
       <DialogHeader>
-        <DialogTitle>Tạo tài khoản</DialogTitle>
-        <DialogDescription>Hệ thống tạo mật khẩu tạm thời; người dùng đổi mật khẩu ở lần đăng nhập đầu, hoặc đăng nhập bằng Google cùng email.</DialogDescription>
+        <DialogTitle>Thêm tài khoản</DialogTitle>
+        <DialogDescription>
+          Nhập email Google của người dùng (email trường hoặc Gmail). Họ đăng nhập bằng nút Google với đúng email này, không cần mật khẩu.
+        </DialogDescription>
       </DialogHeader>
       <div className="space-y-2">
         <Label>Vai trò</Label>
@@ -156,8 +118,16 @@ function CreateUserForm({ onClose, onCreated }: { onClose: () => void; onCreated
         </div>
       </div>
       <div className="space-y-2">
-        <Label htmlFor="new-email">Email</Label>
-        <Input id="new-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+        <Label htmlFor="new-email">Email Google</Label>
+        <Input
+          id="new-email"
+          type="email"
+          required
+          autoCapitalize="none"
+          placeholder="VD: nguyenvana@hcmute.edu.vn"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+        />
       </div>
       <div className="space-y-2">
         <Label htmlFor="new-name">Họ và tên</Label>
@@ -175,7 +145,7 @@ function CreateUserForm({ onClose, onCreated }: { onClose: () => void; onCreated
           Huỷ
         </Button>
         <Button type="submit" disabled={busy}>
-          {busy ? <Loader2Icon className="animate-spin" /> : <PlusIcon />} Tạo tài khoản
+          {busy ? <Loader2Icon className="animate-spin" /> : <PlusIcon />} Thêm tài khoản
         </Button>
       </DialogFooter>
     </form>
@@ -193,7 +163,6 @@ export function UsersTab({ meId }: { meId: number }) {
   const [page, setPage] = useState<AdminUserPage | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
-  const [shown, setShown] = useState<{ who: string; password: string } | null>(null);
 
   const load = useCallback(
     (offset = 0) => {
@@ -227,24 +196,13 @@ export function UsersTab({ meId }: { meId: number }) {
     return act(() => api(`/admin/users/${u.id}`, { method: "PATCH", body: JSON.stringify(body) }), ok);
   }
 
-  async function reset(u: AdminUser) {
-    if (!window.confirm(`Đặt lại mật khẩu cho ${u.full_name}? Mật khẩu cũ và các phiên đăng nhập sẽ hết hiệu lực.`)) return;
-    try {
-      const r = await api<{ password: string }>(`/admin/users/${u.id}/reset-password`, { method: "POST" });
-      setShown({ who: `${u.full_name} (${u.email})`, password: r.password });
-      await load();
-    } catch (e) {
-      toast.error((e as Error).message);
-    }
-  }
-
   return (
     <Card>
       <CardHeader className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle>Tài khoản {page && <span className="text-sm font-normal text-muted-foreground">({page.total})</span>}</CardTitle>
           <Button size="sm" onClick={() => setCreating(true)}>
-            <PlusIcon /> Tạo tài khoản
+            <PlusIcon /> Thêm tài khoản
           </Button>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -286,7 +244,7 @@ export function UsersTab({ meId }: { meId: number }) {
                       <div className="flex flex-wrap gap-1">
                         {u.is_active ? <Badge variant="success">Hoạt động</Badge> : <Badge variant="danger">Đã khoá</Badge>}
                         {u.google_linked && <Badge variant="secondary">Google</Badge>}
-                        {u.must_change_password && <Badge variant="warning">Chờ đổi mật khẩu</Badge>}
+                        {!u.google_linked && u.is_active && <Badge variant="warning">Chưa đăng nhập</Badge>}
                       </div>
                     </TableCell>
                     <TableCell>
@@ -307,9 +265,6 @@ export function UsersTab({ meId }: { meId: number }) {
                           </DropdownMenuItem>
                           {u.id !== meId && (
                             <>
-                              <DropdownMenuItem onSelect={() => void reset(u)}>
-                                <KeyRoundIcon /> Đặt lại mật khẩu
-                              </DropdownMenuItem>
                               <DropdownMenuSeparator />
                               {u.is_active ? (
                                 <DropdownMenuItem
@@ -350,13 +305,12 @@ export function UsersTab({ meId }: { meId: number }) {
       <CreateUserDialog
         open={creating}
         onClose={() => setCreating(false)}
-        onCreated={(who, password) => {
+        onCreated={(who) => {
           setCreating(false);
-          setShown({ who, password });
+          toast.success(`Đã thêm ${who}. Người dùng đăng nhập bằng Google với email này.`);
           void load();
         }}
       />
-      <PasswordDialog shown={shown} onClose={() => setShown(null)} />
     </Card>
   );
 }

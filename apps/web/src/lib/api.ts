@@ -66,15 +66,11 @@ export function logout(): void {
   hardNavigate("/login");
 }
 
-/** Session expired, or a generated password still to replace: leave for the right page. */
-function redirectIfNeeded(status: number, header: (name: string) => string | null): void {
+/** Session expired: back to the login page. */
+function redirectIfNeeded(status: number): void {
   if (status === 401) {
     clearTokens();
     if (!window.location.pathname.startsWith("/login")) hardNavigate("/login");
-  }
-  // Accounts with a generated password must choose their own first (enforced by the API).
-  if (status === 403 && header("X-Password-Change-Required") === "1") {
-    if (!window.location.pathname.startsWith("/account/password")) hardNavigate("/account/password");
   }
 }
 
@@ -87,7 +83,7 @@ export async function api<T>(path: string, init: RequestInit = {}, retry = true)
   }
   const r = await fetch(`${BASE}${path}`, { ...init, headers });
   if (r.status === 401 && retry && (await refresh())) return api<T>(path, init, false);
-  redirectIfNeeded(r.status, (name) => r.headers.get(name));
+  redirectIfNeeded(r.status);
   if (!r.ok) {
     let body: unknown = null;
     try {
@@ -101,7 +97,7 @@ export async function api<T>(path: string, init: RequestInit = {}, retry = true)
   return (await r.json()) as T;
 }
 
-type XhrResult = { status: number; body: unknown; header: (name: string) => string | null };
+type XhrResult = { status: number; body: unknown };
 
 function postWithProgress(path: string, body: FormData, onProgress: (fraction: number) => void): Promise<XhrResult> {
   return new Promise((resolve, reject) => {
@@ -121,7 +117,7 @@ function postWithProgress(path: string, body: FormData, onProgress: (fraction: n
       } catch {
         /* not json */
       }
-      resolve({ status: xhr.status, body: parsed, header: (name) => xhr.getResponseHeader(name) });
+      resolve({ status: xhr.status, body: parsed });
     };
     xhr.send(body);
   });
@@ -136,19 +132,9 @@ export async function upload<T>(
 ): Promise<T> {
   const r = await postWithProgress(path, body, onProgress);
   if (r.status === 401 && retry && (await refresh())) return upload<T>(path, body, onProgress, false);
-  redirectIfNeeded(r.status, r.header);
+  redirectIfNeeded(r.status);
   if (r.status < 200 || r.status >= 300) throw new ApiError(r.status, errorMessage(r.body, r.status));
   return r.body as T;
-}
-
-export async function login(email: string, password: string): Promise<void> {
-  const body = new URLSearchParams({ username: email, password });
-  const r = await fetch(`${BASE}/auth/login`, { method: "POST", body });
-  if (!r.ok) {
-    const data: unknown = await r.json().catch(() => null);
-    throw new ApiError(r.status, errorMessage(data, r.status));
-  }
-  saveTokens((await r.json()) as TokenPair);
 }
 
 /** Fetch a protected image and return an object URL for <img>/<svg>. */
@@ -166,14 +152,6 @@ export async function downloadFile(path: string, filename: string): Promise<void
   a.download = filename;
   a.click();
   URL.revokeObjectURL(url);
-}
-
-export async function changePassword(current_password: string, new_password: string): Promise<void> {
-  const tokens = await api<TokenPair>("/auth/change-password", {
-    method: "POST",
-    body: JSON.stringify({ current_password, new_password }),
-  });
-  saveTokens(tokens);
 }
 
 /** Spreadsheet apps run cells that start with = + - @ as formulas: keep them as text. */
@@ -234,6 +212,3 @@ export async function signupWithGoogle(credential: string, student_code: string,
   saveTokens(await postPublic<TokenPair>("/auth/google/signup", { credential, student_code, full_name }));
 }
 
-export async function linkGoogle(credential: string): Promise<void> {
-  saveTokens(await api<TokenPair>("/auth/google/link", { method: "POST", body: JSON.stringify({ credential }) }));
-}

@@ -6,7 +6,6 @@ from sqlalchemy.exc import IntegrityError
 
 from app.core.deps import DB, AdminUser
 from app.core.errors import bad_request, conflict, not_found
-from app.core.security import hash_password
 from app.models import Class, Enrollment, Role, Student, User
 from app.schemas import (
     AdminClassOut,
@@ -18,7 +17,6 @@ from app.schemas import (
     ClassCreate,
     ClassOut,
     EnrollmentIn,
-    TemporaryPasswordOut,
     UserCreate,
     UserOut,
 )
@@ -34,10 +32,8 @@ def create_user(body: UserCreate, db: DB, admin: AdminUser) -> User:
         raise bad_request("Sinh viên cần có mã sinh viên")
     user = User(
         email=body.email.lower(),
-        password_hash=hash_password(body.password),
         full_name=body.full_name,
         role=body.role,
-        must_change_password=body.must_change_password,
     )
     db.add(user)
     try:
@@ -105,11 +101,6 @@ def list_users(
 def update_user(user_id: int, body: AdminUserUpdate, db: DB, admin: AdminUser) -> AdminUserOut:
     """Rename, or lock / unlock an account (locking ends its sessions)."""
     return admin_service.update_user(db, admin, user_id, body)
-
-
-@router.post("/users/{user_id}/reset-password", response_model=TemporaryPasswordOut)
-def reset_password(user_id: int, db: DB, admin: AdminUser) -> TemporaryPasswordOut:
-    return TemporaryPasswordOut(password=admin_service.reset_password(db, admin, user_id))
 
 
 @router.get("/classes", response_model=list[AdminClassOut])

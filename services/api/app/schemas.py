@@ -30,7 +30,6 @@ class UserOut(ORM):
 class MeOut(UserOut):
     student_id: int | None = None
     student_code: str | None = None
-    must_change_password: bool = False
     google_linked: bool = False
 
 
@@ -78,20 +77,13 @@ class AuthProvidersOut(BaseModel):
     google_code_flow: bool = False
 
 
-class ChangePasswordIn(BaseModel):
-    current_password: str
-    new_password: str = Field(min_length=8, max_length=128)
-
-
 # ---- admin
 class UserCreate(BaseModel):
+    # The person signs in with Google using this address (ADR 0006).
     email: EmailStr
-    password: str = Field(min_length=8)
     full_name: str
     role: str = Field(pattern="^(admin|lecturer|student)$")
     student_code: str | None = None
-    # Accounts the admin hands out with a temporary password: the user picks their own first.
-    must_change_password: bool = False
 
 
 class ClassCreate(BaseModel):
@@ -337,9 +329,9 @@ class RosterPreview(BaseModel):
 class ImportedAccountOut(BaseModel):
     student_code: str
     full_name: str
-    login: str
-    password: str | None
+    # Sign-in email (Google); students of the school domain also sign in by their MSSV address.
     email: str | None = None
+    created: bool = False  # a new account (else it existed and was only enrolled)
 
 
 class AddStudentsIn(BaseModel):
@@ -528,7 +520,6 @@ class AdminUserOut(BaseModel):
     is_active: bool
     student_code: str | None
     google_linked: bool
-    must_change_password: bool
     created_at: datetime
 
 
@@ -540,12 +531,6 @@ class AdminUserPage(BaseModel):
 class AdminUserUpdate(BaseModel):
     full_name: str | None = Field(default=None, min_length=2, max_length=255)
     is_active: bool | None = None
-
-
-class TemporaryPasswordOut(BaseModel):
-    """Shown once to the admin; the user must change it at the next sign-in."""
-
-    password: str
 
 
 class AdminClassOut(BaseModel):

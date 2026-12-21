@@ -24,7 +24,6 @@ def setup_class(client: TestClient, admin: dict[str, str], semester_end: date | 
         headers=admin,
         json={
             "email": "gv@school.edu",
-            "password": "lecturer-123",
             "full_name": "Thầy A",
             "role": "lecturer",
         },
@@ -39,7 +38,6 @@ def setup_class(client: TestClient, admin: dict[str, str], semester_end: date | 
             headers=admin,
             json={
                 "email": f"sv{i}@school.edu",
-                "password": "student-123",
                 "full_name": f"Sinh viên {i}",
                 "role": "student",
                 "student_code": code,
@@ -67,11 +65,11 @@ def setup_class(client: TestClient, admin: dict[str, str], semester_end: date | 
         json={"student_codes": codes + ["SV999"]},
     )
     assert r.json() == {"added": 4, "not_found": ["SV999"]}
-    return class_id, login(client, "gv@school.edu", "lecturer-123")
+    return class_id, login(client, "gv@school.edu")
 
 
 def enroll(client: TestClient, i: int, colour: tuple[int, int, int]) -> dict[str, str]:
-    h = login(client, f"sv{i}@school.edu", "student-123")
+    h = login(client, f"sv{i}@school.edu")
     assert client.post(f"{API}/students/me/consent", headers=h).status_code == 201
     files = [("files", (f"{n}.png", png([colour]), "image/png")) for n in range(3)]
     r = client.post(f"{API}/students/me/face-enrollment", headers=h, files=files)
@@ -188,7 +186,7 @@ def test_full_flow_with_late_student_and_late_enrollment(client, admin_headers) 
     assert r.status_code == 409
 
     # Student sees own history and can appeal.
-    h3 = login(client, "sv3@school.edu", "student-123")
+    h3 = login(client, "sv3@school.edu")
     mine = client.get(f"{API}/students/me/attendance", headers=h3).json()
     assert mine[0]["status"] == "late"
     r = client.post(
@@ -217,13 +215,12 @@ def test_permissions(client, admin_headers) -> None:
         headers=admin_headers,
         json={
             "email": "gv2@school.edu",
-            "password": "lecturer-123",
             "full_name": "Cô B",
             "role": "lecturer",
         },
     )
-    other = login(client, "gv2@school.edu", "lecturer-123")
-    sv = login(client, "sv1@school.edu", "student-123")
+    other = login(client, "gv2@school.edu")
+    sv = login(client, "sv1@school.edu")
     sess = client.post(f"{API}/classes/{class_id}/sessions", headers=gv, json={}).json()
 
     assert client.get(f"{API}/classes/{class_id}/roster", headers=other).status_code == 403
@@ -249,7 +246,7 @@ def test_upload_rejects_non_images(client, admin_headers) -> None:
 
 def test_enrollment_rules(client, admin_headers) -> None:
     setup_class(client, admin_headers)
-    h = login(client, "sv1@school.edu", "student-123")
+    h = login(client, "sv1@school.edu")
     files = [("files", (f"{n}.png", png([RED]), "image/png")) for n in range(3)]
     # consent first
     assert (

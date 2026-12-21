@@ -36,12 +36,11 @@ def _other_lecturer(client: TestClient, admin: dict[str, str]) -> dict[str, str]
         headers=admin,
         json={
             "email": "gv2@school.edu",
-            "password": "lecturer-123",
             "full_name": "Cô B",
             "role": "lecturer",
         },
     )
-    return login(client, "gv2@school.edu", "lecturer-123")
+    return login(client, "gv2@school.edu")
 
 
 def test_same_student_in_two_photos_is_counted_once(client, admin_headers) -> None:
@@ -81,7 +80,6 @@ def test_get_attendance_does_not_write_and_closed_session_is_frozen(client, admi
         headers=admin_headers,
         json={
             "email": "late@school.edu",
-            "password": "student-123",
             "full_name": "Muộn",
             "role": "student",
             "student_code": "SV005",
@@ -128,7 +126,7 @@ def test_enrollment_selfies_deleted_even_when_worker_fails(
     client, admin_headers, monkeypatch
 ) -> None:
     setup_class(client, admin_headers)
-    h = login(client, "sv1@school.edu", "student-123")
+    h = login(client, "sv1@school.edu")
     client.post(f"{API}/students/me/consent", headers=h)
 
     def boom(*_args: object) -> None:
@@ -188,21 +186,10 @@ def test_round_failure_does_not_stay_processing(client, admin_headers, monkeypat
     db.close()
 
 
-def test_login_rate_limit_is_per_account(client, admin_headers) -> None:
-    setup_class(client, admin_headers)
-    for _ in range(10):
-        r = client.post(f"{API}/auth/login", data={"username": "sv1@school.edu", "password": "x"})
-        assert r.status_code == 401
-    r = client.post(f"{API}/auth/login", data={"username": "sv1@school.edu", "password": "x"})
-    assert r.status_code == 429
-    # Another account from the same IP still works.
-    login(client, "sv2@school.edu", "student-123")
-
-
 def test_newer_endpoints_check_class_permission(client, admin_headers) -> None:
     class_id, gv = setup_class(client, admin_headers)
     other = _other_lecturer(client, admin_headers)
-    sv = login(client, "sv1@school.edu", "student-123")
+    sv = login(client, "sv1@school.edu")
     sess = client.post(f"{API}/classes/{class_id}/sessions", headers=gv, json={}).json()
     rnd = client.post(f"{API}/sessions/{sess['id']}/rounds", headers=gv).json()
     upload(client, gv, rnd["id"], [RED])
@@ -247,7 +234,7 @@ def test_class_stats_counts_closed_sessions(client, admin_headers) -> None:
 def test_duplicate_pending_appeal_is_rejected(client, admin_headers) -> None:
     class_id, gv = setup_class(client, admin_headers)
     sess = client.post(f"{API}/classes/{class_id}/sessions", headers=gv, json={}).json()
-    h = login(client, "sv1@school.edu", "student-123")
+    h = login(client, "sv1@school.edu")
     url = f"{API}/students/me/attendance/{sess['id']}/appeals"
     assert client.post(url, headers=h, json={"reason": "Em có mặt"}).status_code == 201
     assert client.post(url, headers=h, json={"reason": "Em có mặt"}).status_code == 409

@@ -68,7 +68,6 @@ class Settings(BaseSettings):
 
     # Rate limits: "<count>/<seconds>"
     rate_login_per_ip: str = "30/60"
-    rate_login_per_account: str = "10/300"
     rate_upload_per_user: str = "120/600"
     # Face enrollment: per student, plus a loose per-IP cap (a whole class shares the school
     # Wi-Fi's public IP, so a tight per-IP limit would lock most of it out).
@@ -84,6 +83,11 @@ class Settings(BaseSettings):
             if len(secret) < 32 or secret.lower().startswith(_WEAK_SECRET_PREFIXES):
                 raise ValueError(
                     "JWT_SECRET is too weak for production: use a random string of 32+ chars"
+                )
+            # Google is the only way to sign in (ADR 0006): without it nobody gets in.
+            if not self.google_client_id:
+                raise ValueError(
+                    "GOOGLE_CLIENT_ID is required in production: sign-in is Google only"
                 )
         ZoneInfo(self.display_timezone)  # fail fast on a typo
         return self

@@ -31,12 +31,12 @@ def test_new_student_gets_an_account_with_their_email(client, admin_headers) -> 
     )
     assert r.status_code == 201, r.text
     body = r.json()
-    assert body["email"] == "b.student@gmail.com" and body["login"] == "2621319"
-    assert body["password"]  # shown once, to hand to the student
+    assert body["email"] == "b.student@gmail.com" and body["created"] is True
+    assert "password" not in body  # sign-in is Google only (ADR 0006)
     assert "2621319" in roster_codes(client, class_id, lect)
-    # The student can sign in (and must then change the password).
-    h = login(client, "2621319", body["password"])
-    assert client.get(f"{API}/auth/me", headers=h).json()["must_change_password"] is True
+    # The account is there for Google sign-in with that email.
+    h = login(client, "b.student@gmail.com")
+    assert client.get(f"{API}/auth/me", headers=h).json()["student_code"] == "2621319"
     db = get_sessionmaker()()
     assert db.scalar(
         select(AuditLog).where(AuditLog.action == "enroll", AuditLog.entity_id == str(class_id))
@@ -67,7 +67,7 @@ def test_existing_student_is_enrolled_without_new_password(client, admin_headers
     ).json()["id"]
     r = add(client, other, lect, student_code="sv001", full_name="ignored")
     assert r.status_code == 201, r.text
-    assert r.json()["password"] is None and r.json()["student_code"] == "SV001"
+    assert r.json()["created"] is False and r.json()["student_code"] == "SV001"
     assert (
         add(client, other, lect, student_code="SV001", full_name="x").status_code == 409
     )  # already in
@@ -101,14 +101,13 @@ def test_only_the_class_lecturer_can_add(client, admin_headers) -> None:
         headers=admin_headers,
         json={
             "email": "gv2@school.edu",
-            "password": "lecturer-456",
             "full_name": "Cô B",
             "role": "lecturer",
         },
     )
-    other_lect = login(client, "gv2@school.edu", "lecturer-456")
+    other_lect = login(client, "gv2@school.edu")
     assert add(client, class_id, other_lect, student_code="SV300", full_name="x").status_code == 403
-    student = login(client, "sv1@school.edu", "student-123")
+    student = login(client, "sv1@school.edu")
     assert add(client, class_id, student, student_code="SV300", full_name="x").status_code == 403
     assert add(client, 99999, lect, student_code="SV300", full_name="x").status_code == 404
     assert add(client, class_id, lect, student_code="bad code!", full_name="x").status_code == 422
@@ -133,7 +132,7 @@ def test_lecturer_creates_a_class_by_hand_and_pastes_students(client, admin_head
     assert cid in {c["id"] for c in client.get(f"{API}/classes", headers=lect).json()}
     rows = [
         {"student_code": "2621319", "full_name": "Nguyễn Văn B", "email": "b@gmail.com"},
-        {"student_code": "SV001", "full_name": "đã có"},  # existing account: enrolled, no password
+        {"student_code": "SV001", "full_name": "đã có"},  # existing account: only enrolled
         {"student_code": "2621319", "full_name": "trùng dòng"},  # duplicate row: reported
         {"student_code": "SV002", "full_name": "x", "email": "takeover@gmail.com"},  # refused
     ]
@@ -141,7 +140,7 @@ def test_lecturer_creates_a_class_by_hand_and_pastes_students(client, admin_head
     assert r.status_code == 200, r.text
     body = r.json()
     assert [a["student_code"] for a in body["added"]] == ["2621319", "SV001"]
-    assert body["added"][0]["password"] and body["added"][1]["password"] is None
+    assert [a["created"] for a in body["added"]] == [True, False]
     assert [e["student_code"] for e in body["errors"]] == ["2621319", "SV002"]
     assert roster_codes(client, cid, lect) == {"2621319", "SV001"}
 
@@ -151,7 +150,7 @@ def test_manual_class_rules(client, admin_headers) -> None:
     assert new_class(client, lect, semester_end="2000-01-01").status_code == 400
     assert new_class(client, lect, course_code="").status_code == 422
     assert new_class(client, admin_headers).status_code == 403  # admin picks a lecturer elsewhere
-    student = login(client, "sv1@school.edu", "student-123")
+    student = login(client, "sv1@school.edu")
     assert new_class(client, student).status_code == 403
     rows = {"students": [{"student_code": "SV500", "full_name": "x"}]}
     assert (

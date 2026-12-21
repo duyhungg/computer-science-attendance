@@ -138,7 +138,7 @@ function OwnGoogleButton({ clientId, onCredential, onError, text = "signin_with"
       className={cn("h-12 w-full rounded-xl bg-card text-[15px] font-semibold text-foreground", className)}
     >
       {busy ? <Loader2Icon className="animate-spin" /> : <GoogleG className="size-5" />}
-      {busy ? "Đang chờ Google…" : text === "continue_with" ? "Tiếp tục với Google" : "Google"}
+      {busy ? "Đang chờ Google…" : text === "continue_with" ? "Tiếp tục với Google" : "Đăng nhập với Google"}
     </Button>
   );
 }

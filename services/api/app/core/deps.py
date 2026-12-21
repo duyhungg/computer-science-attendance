@@ -3,21 +3,30 @@ from typing import Annotated
 
 import jwt
 from fastapi import Depends, HTTPException, status
-from fastapi.security import OAuth2PasswordBearer
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
 from app.core.security import decode_token
 from app.models import Role, User
 
-oauth2 = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
+# Tokens come from Google sign-in (/auth/google*); there is no password login (ADR 0006).
+bearer = HTTPBearer(auto_error=False)
 
 DB = Annotated[Session, Depends(get_db)]
 
 
-def get_current_user(db: DB, token: Annotated[str, Depends(oauth2)]) -> User:
+def get_current_user(
+    db: DB, cred: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]
+) -> User:
+    if cred is None:
+        raise HTTPException(
+            status.HTTP_401_UNAUTHORIZED,
+            "Chưa đăng nhập",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
     try:
-        payload = decode_token(token, "access")
+        payload = decode_token(cred.credentials, "access")
     except jwt.PyJWTError as exc:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Phiên đăng nhập không hợp lệ") from exc
     user = db.get(User, int(payload["sub"]))
@@ -33,13 +42,6 @@ def require_role(*roles: Role) -> Callable[[User], User]:
     def checker(user: CurrentUser) -> User:
         if user.role not in roles:
             raise HTTPException(status.HTTP_403_FORBIDDEN, "Không có quyền truy cập")
-        # Generated passwords were handed out on paper: only /auth/* works until changed.
-        if user.must_change_password:
-            raise HTTPException(
-                status.HTTP_403_FORBIDDEN,
-                "Cần đổi mật khẩu trước khi tiếp tục",
-                headers={"X-Password-Change-Required": "1"},
-            )
         return user
 
     return checker

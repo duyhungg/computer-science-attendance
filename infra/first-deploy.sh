@@ -3,9 +3,17 @@
 #   bash infra/first-deploy.sh            # no domain: site served over http://<server-ip>
 #   bash infra/first-deploy.sh example.com  # with a domain pointing at this server (auto HTTPS)
 #   HTTP_PORT=8110 bash infra/first-deploy.sh # server already uses 80/443: serve on http://<ip>:8110
+# Sign-in is Google only (ADR 0006), so give the OAuth client and the admin's Google email:
+#   ADMIN_EMAIL=you@gmail.com GOOGLE_CLIENT_ID=... GOOGLE_CLIENT_SECRET=... bash infra/first-deploy.sh example.com
 # Safe to re-run: it keeps an existing .env and an existing admin.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+
+ADMIN_EMAIL="${ADMIN_EMAIL:-}"
+if [ -z "$ADMIN_EMAIL" ] || { [ ! -f .env ] && [ -z "${GOOGLE_CLIENT_ID:-}" ]; }; then
+  echo "Set ADMIN_EMAIL (a Google account) and, for a new .env, GOOGLE_CLIENT_ID: sign-in is Google only."
+  exit 1
+fi
 
 DOMAIN_ARG="${1:-}"
 HTTP_PORT="${HTTP_PORT:-}"
@@ -39,6 +47,8 @@ MATCH_THRESHOLD_HIGH=0.55
 MATCH_THRESHOLD_LOW=0.40
 RETENTION_DAYS_AFTER_SEMESTER=30
 CORS_ORIGINS=$ORIGIN
+GOOGLE_CLIENT_ID=$GOOGLE_CLIENT_ID
+GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-}
 $BINDS
 EOF
   chmod 600 .env
@@ -57,13 +67,8 @@ for _ in $(seq 1 60); do
 done
 
 echo "== 5/5 Admin account + daily jobs"
-ADMIN_FILE=/root/attendance-admin.txt
-if [ ! -f "$ADMIN_FILE" ]; then
-  ADMIN_PASS="$(openssl rand -base64 12 | tr -d '/+=')"
-  docker compose exec -T api python -m app.cli create-admin admin@topedge.io.vn "$ADMIN_PASS" "Admin"
-  printf 'email: admin@topedge.io.vn\npassword: %s\n' "$ADMIN_PASS" > "$ADMIN_FILE"
-  chmod 600 "$ADMIN_FILE"
-fi
+# Creates the admin, or makes an existing lecturer/admin account with that email the admin.
+docker compose exec -T api python -m app.cli create-admin "$ADMIN_EMAIL" "Admin"
 REPO="$(pwd)"
 ( crontab -l 2>/dev/null | grep -v 'attendance' || true
   echo "15 2 * * * cd $REPO && bash infra/backup.sh >> /var/log/attendance-backup.log 2>&1 # attendance"
@@ -74,5 +79,4 @@ REPO="$(pwd)"
 echo
 echo "================ DONE ================"
 grep '^CORS_ORIGINS=' .env | sed 's/^CORS_ORIGINS=/Open: /'
-cat "$ADMIN_FILE"
-echo "(saved in $ADMIN_FILE)"
+echo "Sign in with Google as $ADMIN_EMAIL (add the site to the OAuth client's origins first)."

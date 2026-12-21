@@ -13,17 +13,16 @@ def make_user(client: TestClient, admin: dict[str, str], email: str, role: str, 
     r = client.post(
         f"{API}/admin/users",
         headers=admin,
-        json={"email": email, "password": "password-123", "full_name": "Người dùng", "role": role}
-        | extra,
+        json={"email": email, "full_name": "Người dùng", "role": role} | extra,
     )
     assert r.status_code == 201, r.text
-    return login(client, email, "password-123")
+    return login(client, email)
 
 
 def test_join_request_flow(client: TestClient, admin_headers) -> None:
     class_id, lect = setup_class(client, admin_headers)
     sv9 = make_user(client, admin_headers, "sv9@gmail.com", "student", student_code="SV009")
-    sv1 = login(client, "sv1@school.edu", "student-123")
+    sv1 = login(client, "sv1@school.edu")
     other = make_user(client, admin_headers, "gv2@school.edu", "lecturer")
 
     def listed(h: dict[str, str], q: str | None = None) -> list[dict]:

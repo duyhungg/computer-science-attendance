@@ -65,15 +65,11 @@ class User(Base):
     __tablename__ = "users"
     id: Mapped[int] = mapped_column(primary_key=True)
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
-    password_hash: Mapped[str] = mapped_column(String(255))
     full_name: Mapped[str] = mapped_column(String(255))
     role: Mapped[str] = mapped_column(String(20))
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
-    # Accounts created with a generated password (roster import) must pick their own.
-    must_change_password: Mapped[bool] = mapped_column(
-        Boolean, default=False, server_default="false"
-    )
-    # Bumped on password change: refresh tokens carrying an older version are rejected.
+    # Sign-in is Google only (ADR 0006). Bumped to end every session (account deactivated):
+    # refresh tokens carrying an older version are rejected.
     token_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     # Google account id ("sub" claim) once linked; never the Google email, which can change.
     google_sub: Mapped[str | None] = mapped_column(String(255), unique=True)

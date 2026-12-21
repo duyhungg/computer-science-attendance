@@ -25,14 +25,14 @@ os.environ["MATCH_THRESHOLD_LOW"] = "0.6"
 from alembic.config import Config  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from PIL import Image  # noqa: E402
-from sqlalchemy import text  # noqa: E402
+from sqlalchemy import or_, select, text  # noqa: E402
 
 from alembic import command  # noqa: E402
 from app.core import ratelimit  # noqa: E402
 from app.core.db import Base, get_engine, get_sessionmaker  # noqa: E402
-from app.core.security import hash_password  # noqa: E402
+from app.core.security import create_token  # noqa: E402
 from app.main import app  # noqa: E402
-from app.models import Role, User  # noqa: E402
+from app.models import Role, Student, User  # noqa: E402
 
 HERE = os.path.dirname(os.path.dirname(__file__))
 
@@ -67,20 +67,35 @@ def admin_headers(client: TestClient) -> dict[str, str]:
     db.add(
         User(
             email="admin@school.edu",
-            password_hash=hash_password("admin-pass-123"),
             full_name="Admin",
             role=Role.ADMIN,
         )
     )
     db.commit()
     db.close()
-    return login(client, "admin@school.edu", "admin-pass-123")
+    return login(client, "admin@school.edu")
 
 
-def login(client: TestClient, email: str, password: str) -> dict[str, str]:
-    r = client.post("/api/v1/auth/login", data={"username": email, "password": password})
-    assert r.status_code == 200, r.text
-    return {"Authorization": f"Bearer {r.json()['access_token']}"}
+def tokens(who: str) -> dict[str, str]:
+    """The access and refresh tokens Google sign-in would hand out to this account (by email
+    or student code): sign-in itself is tested in test_google_login with a faked Google."""
+    db = get_sessionmaker()()
+    user = db.scalar(
+        select(User)
+        .outerjoin(Student)
+        .where(or_(User.email == who.lower(), Student.student_code == who))
+    )
+    assert user is not None, who
+    pair = {
+        "access_token": create_token(user.id, user.role, "access"),
+        "refresh_token": create_token(user.id, user.role, "refresh", user.token_version),
+    }
+    db.close()
+    return pair
+
+
+def login(client: TestClient, who: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {tokens(who)['access_token']}"}
 
 
 def png(colours: list[tuple[int, int, int]], stripe: int = 20) -> bytes:

@@ -2,14 +2,7 @@
 
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
-import {
-  ArrowRightIcon,
-  EyeIcon,
-  EyeOffIcon,
-  Loader2Icon,
-  LockIcon,
-  UserIcon,
-} from "lucide-react";
+import { Loader2Icon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ErrorAlert } from "@/components/app";
@@ -17,17 +10,15 @@ import { Brand } from "@/components/Brand";
 import { LoginIllustration } from "@/components/LoginIllustration";
 import { GoogleButton } from "@/components/GoogleButton";
 import { GoogleSignupDialog } from "@/components/GoogleSignupDialog";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { type GoogleSignup, authProviders, hardNavigate, login, loginWithGoogle } from "@/lib/api";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Skeleton } from "@/components/ui/skeleton";
+import { type GoogleSignup, authProviders, hardNavigate, loginWithGoogle } from "@/lib/api";
 
 gsap.registerPlugin(useGSAP);
 
+/** Sign-in is Google only (ADR 0006): lecturers with the email the admin added, students with
+ * their school email (or the Gmail they signed up with). */
 export default function LoginPage() {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const router = useRouter();
@@ -56,7 +47,8 @@ export default function LoginPage() {
     { scope: root },
   );
 
-  const [googleClientId, setGoogleClientId] = useState<string | null>(null);
+  // undefined while loading; null when Google sign-in is not configured on the server.
+  const [googleClientId, setGoogleClientId] = useState<string | null | undefined>(undefined);
   const [googleCodeFlow, setGoogleCodeFlow] = useState(false);
   const [signup, setSignup] = useState<GoogleSignup | null>(null);
   useEffect(() => {
@@ -90,21 +82,6 @@ export default function LoginPage() {
     [router],
   );
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
-    try {
-      await login(email, password);
-      router.push("/");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Đăng nhập thất bại");
-      shake();
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return (
     <main ref={root} data-page="login" className="grid min-h-dvh bg-card lg:grid-cols-2">
       {/* Brand panel (desktop): logo + illustration, no text */}
@@ -128,91 +105,46 @@ export default function LoginPage() {
         </div>
         <div className="flex flex-1 items-start justify-center px-4 py-8 sm:px-8 sm:py-14 lg:items-center">
           <div className="w-full max-w-[440px] rounded-[20px] border bg-card px-6 py-9 shadow-[0_12px_40px_-12px_rgb(0_37_63/0.18)] sm:px-10 sm:py-11">
-            <form data-form onSubmit={submit} className="space-y-6">
+            <div data-form className="space-y-6">
               <div className="flex flex-col items-center text-center">
                 <h2 className="text-[26px] leading-tight font-bold tracking-[-0.025em] text-foreground">Đăng nhập</h2>
-                <p className="mt-2 text-sm text-muted-foreground">Nhập thông tin tài khoản để truy cập hệ thống</p>
+                <p className="mt-2 text-sm text-muted-foreground">Dùng tài khoản Google của bạn để truy cập hệ thống</p>
               </div>
 
-              {googleClientId && (
-                <div className="space-y-5">
-                  <GoogleButton
-                    clientId={googleClientId}
-                    codeFlow={googleCodeFlow}
-                    onCredential={onGoogle}
-                    onError={(message) => {
-                      setError(message);
-                      shake();
-                    }}
-                  />
-                  <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                    <span className="h-px flex-1 bg-border" />
-                    Hoặc đăng nhập bằng mật khẩu
-                    <span className="h-px flex-1 bg-border" />
-                  </div>
-                </div>
+              {googleClientId === undefined ? (
+                <Skeleton className="h-12 w-full rounded-xl" />
+              ) : googleClientId ? (
+                <GoogleButton
+                  clientId={googleClientId}
+                  codeFlow={googleCodeFlow}
+                  onCredential={onGoogle}
+                  onError={(message) => {
+                    setError(message);
+                    shake();
+                  }}
+                />
+              ) : (
+                <Alert variant="destructive">
+                  <AlertDescription>Đăng nhập Google chưa được cấu hình. Vui lòng liên hệ quản trị viên.</AlertDescription>
+                </Alert>
               )}
 
-              <div className="space-y-5">
-                <div className="space-y-2">
-                  <Label htmlFor="username" className="font-semibold">
-                    Email hoặc mã sinh viên
-                  </Label>
-                  <div className="relative">
-                    <UserIcon className="pointer-events-none absolute top-1/2 left-3.5 size-[18px] -translate-y-1/2 text-muted-foreground" />
-                    <Input
-                      id="username"
-                      type="text"
-                      autoComplete="username"
-                      autoCapitalize="none"
-                      placeholder="VD: 2621319"
-                      required
-                      className="h-12 rounded-xl bg-muted/40 pl-11 text-[15px]"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                    />
-                  </div>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="password" className="font-semibold">
-                    Mật khẩu
-                  </Label>
-                  <div className="relative">
-                    <LockIcon className="pointer-events-none absolute top-1/2 left-3.5 size-[18px] -translate-y-1/2 text-muted-foreground" />
-                    <Input
-                      id="password"
-                      type={showPassword ? "text" : "password"}
-                      autoComplete="current-password"
-                      required
-                      className="h-12 rounded-xl bg-muted/40 pr-12 pl-11 text-[15px]"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword((v) => !v)}
-                      aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-                      aria-pressed={showPassword}
-                      className="absolute top-1/2 right-2 grid size-9 -translate-y-1/2 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-primary"
-                    >
-                      {showPassword ? <EyeOffIcon className="size-[18px]" /> : <EyeIcon className="size-[18px]" />}
-                    </button>
-                  </div>
-                </div>
-              </div>
-
+              {busy && (
+                <p className="flex items-center justify-center gap-2 text-sm text-muted-foreground" aria-live="polite">
+                  <Loader2Icon className="size-4 animate-spin" /> Đang đăng nhập…
+                </p>
+              )}
               <ErrorAlert error={error} />
 
-              <Button
-                type="submit"
-                disabled={busy}
-                className="h-12 w-full rounded-xl bg-gradient-to-r from-[#005a94] to-primary text-[15px] font-semibold shadow-lg shadow-primary/25 hover:from-primary hover:to-primary"
-              >
-                {busy ? <Loader2Icon className="animate-spin" /> : null}
-                {busy ? "Đang đăng nhập…" : "Đăng nhập"}
-                {!busy && <ArrowRightIcon />}
-              </Button>
-            </form>
+              <ul className="space-y-1.5 rounded-xl bg-muted/50 px-4 py-3 text-[13px] leading-relaxed text-muted-foreground">
+                <li>
+                  <b className="font-semibold text-foreground">Sinh viên:</b> chọn email trường (MSSV@…) hoặc Gmail bạn đã đăng ký.
+                </li>
+                <li>
+                  <b className="font-semibold text-foreground">Giảng viên:</b> chọn đúng email nhà trường đã thêm cho bạn.
+                </li>
+              </ul>
+            </div>
           </div>
         </div>
       </section>

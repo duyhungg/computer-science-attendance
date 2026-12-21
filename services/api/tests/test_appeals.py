@@ -13,8 +13,8 @@ def test_resolving_appeals(client: TestClient, admin_headers) -> None:
     class_id, gv = setup_class(client, admin_headers)
     sess = client.post(f"{API}/classes/{class_id}/sessions", headers=gv, json={}).json()["id"]
     assert client.post(f"{API}/sessions/{sess}/close", headers=gv).status_code == 200
-    sv1 = login(client, "sv1@school.edu", "student-123")
-    sv2 = login(client, "sv2@school.edu", "student-123")
+    sv1 = login(client, "sv1@school.edu")
+    sv2 = login(client, "sv2@school.edu")
     for h in (sv1, sv2):
         r = client.post(
             f"{API}/students/me/attendance/{sess}/appeals",
@@ -27,12 +27,11 @@ def test_resolving_appeals(client: TestClient, admin_headers) -> None:
         headers=admin_headers,
         json={
             "email": "gv2@school.edu",
-            "password": "lecturer-456",
             "full_name": "Cô B",
             "role": "lecturer",
         },
     )
-    other = login(client, "gv2@school.edu", "lecturer-456")
+    other = login(client, "gv2@school.edu")
 
     pending = client.get(f"{API}/appeals", headers=gv, params={"status": "pending"}).json()
     assert len(pending) == 2

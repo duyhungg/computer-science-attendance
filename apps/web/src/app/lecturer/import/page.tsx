@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeftIcon, CheckCircle2Icon, DownloadIcon, FileSpreadsheetIcon, KeyRoundIcon, Loader2Icon, UploadCloudIcon } from "lucide-react";
+import { ArrowLeftIcon, CheckCircle2Icon, FileSpreadsheetIcon, InfoIcon, Loader2Icon, UploadCloudIcon } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { ErrorAlert, PageHeader } from "@/components/app";
@@ -12,24 +12,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { api, csvCell } from "@/lib/api";
+import { api } from "@/lib/api";
 import type { RosterImportResult, RosterPreview } from "@/lib/types";
 import { cn } from "@/lib/utils";
-
-function downloadAccounts(result: RosterImportResult): void {
-  const rows = [["MSSV", "Họ tên", "Tài khoản", "Mật khẩu"]];
-  for (const a of result.accounts) {
-    rows.push([a.student_code, a.full_name, a.login, a.password ?? "(đã có tài khoản)"]);
-  }
-  // BOM so Excel opens the Vietnamese text as UTF-8
-  const csv = "\uFEFF" + rows.map((r) => r.map(csvCell).join(",")).join("\r\n");
-  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `tai-khoan-${result.class.course_code}.csv`;
-  a.click();
-  URL.revokeObjectURL(url);
-}
 
 const STEPS = ["Chọn file", "Kiểm tra", "Hoàn tất"];
 
@@ -94,7 +79,6 @@ function ImportRoster() {
       for (const [k, v] of Object.entries(form)) body.append(k, v);
       const r = await api<RosterImportResult>("/classes/import", { method: "POST", body });
       setResult(r);
-      if (r.created > 0) downloadAccounts(r);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -136,23 +120,18 @@ function ImportRoster() {
           </CardHeader>
           <CardContent className="space-y-4">
             {result.created > 0 && (
-              <Alert variant="warning">
-                <KeyRoundIcon />
-                <AlertTitle>Lưu file mật khẩu ngay</AlertTitle>
+              <Alert variant="info">
+                <InfoIcon />
+                <AlertTitle>Sinh viên đăng nhập bằng Google</AlertTitle>
                 <AlertDescription>
                   <p>
-                    File <b>tai-khoan-{result.class.course_code}.csv</b> chứa mật khẩu tạm của sinh viên mới và chỉ hiện một lần.
-                    Gửi riêng cho từng sinh viên; các em đăng nhập bằng MSSV và phải đổi mật khẩu ở lần đầu.
+                    Không có mật khẩu để phát. Sinh viên bấm “Đăng nhập với Google” và chọn email trường có MSSV của mình; hệ thống
+                    tự nhận ra tài khoản.
                   </p>
                 </AlertDescription>
               </Alert>
             )}
             <div className="flex flex-wrap gap-2">
-              {result.created > 0 && (
-                <Button variant="outline" onClick={() => downloadAccounts(result)}>
-                  <DownloadIcon /> Tải lại file tài khoản
-                </Button>
-              )}
               <Button asChild>
                 <Link href={`/lecturer/classes/${result.class.id}`}>Mở lớp</Link>
               </Button>
@@ -215,7 +194,7 @@ function ImportRoster() {
                 <CardHeader>
                   <CardTitle>{preview.students.length} sinh viên</CardTitle>
                   <CardDescription>
-                    {preview.students.filter((s) => s.exists).length} đã có tài khoản, sẽ được thêm vào lớp mà không đổi mật khẩu.
+                    {preview.students.filter((s) => s.exists).length} đã có tài khoản, sẽ được thêm vào lớp.
                   </CardDescription>
                 </CardHeader>
                 <div className="max-h-[28rem] overflow-auto border-t">

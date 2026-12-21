@@ -4,23 +4,6 @@
  */
 
 export interface paths {
-    "/api/v1/auth/login": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Login */
-        post: operations["login_api_v1_auth_login_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/auth/providers": {
         parameters: {
             query?: never;
@@ -101,26 +84,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/auth/google/link": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Link Google
-         * @description Link the signed-in account to a Google account (needed for personal Gmail).
-         */
-        post: operations["link_google_api_v1_auth_google_link_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/auth/refresh": {
         parameters: {
             query?: never;
@@ -132,26 +95,6 @@ export interface paths {
         put?: never;
         /** Refresh */
         post: operations["refresh_api_v1_auth_refresh_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/change-password": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Change Password
-         * @description Change the password; every refresh token issued before stops working.
-         */
-        post: operations["change_password_api_v1_auth_change_password_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -251,23 +194,6 @@ export interface paths {
         patch: operations["update_user_api_v1_admin_users__user_id__patch"];
         trace?: never;
     };
-    "/api/v1/admin/users/{user_id}/reset-password": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Reset Password */
-        post: operations["reset_password_api_v1_admin_users__user_id__reset_password_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/admin/classes/{class_id}": {
         parameters: {
             query?: never;
@@ -357,7 +283,7 @@ export interface paths {
         put?: never;
         /**
          * Add Class Student
-         * @description Add one student to an existing class; a new account gets a one-time password.
+         * @description Add one student to an existing class, creating the account (Google sign-in) if needed.
          */
         post: operations["add_class_student_api_v1_classes__class_id__students_post"];
         delete?: never;
@@ -1141,8 +1067,6 @@ export interface components {
             student_code: string | null;
             /** Google Linked */
             google_linked: boolean;
-            /** Must Change Password */
-            must_change_password: boolean;
             /**
              * Created At
              * Format: date-time
@@ -1343,30 +1267,6 @@ export interface components {
              */
             semester_end: string;
         };
-        /** Body_login_api_v1_auth_login_post */
-        Body_login_api_v1_auth_login_post: {
-            /** Grant Type */
-            grant_type?: string | null;
-            /** Username */
-            username: string;
-            /**
-             * Password
-             * Format: password
-             */
-            password: string;
-            /**
-             * Scope
-             * @default
-             */
-            scope: string;
-            /** Client Id */
-            client_id?: string | null;
-            /**
-             * Client Secret
-             * Format: password
-             */
-            client_secret?: string | null;
-        };
         /** Body_preview_roster_import_api_v1_classes_import_preview_post */
         Body_preview_roster_import_api_v1_classes_import_preview_post: {
             /**
@@ -1382,13 +1282,6 @@ export interface components {
              * Format: binary
              */
             file: string;
-        };
-        /** ChangePasswordIn */
-        ChangePasswordIn: {
-            /** Current Password */
-            current_password: string;
-            /** New Password */
-            new_password: string;
         };
         /** ClassCreate */
         ClassCreate: {
@@ -1582,12 +1475,13 @@ export interface components {
             student_code: string;
             /** Full Name */
             full_name: string;
-            /** Login */
-            login: string;
-            /** Password */
-            password: string | null;
             /** Email */
             email?: string | null;
+            /**
+             * Created
+             * @default false
+             */
+            created: boolean;
         };
         /** JoinRequestIn */
         JoinRequestIn: {
@@ -1666,11 +1560,6 @@ export interface components {
             student_id?: number | null;
             /** Student Code */
             student_code?: string | null;
-            /**
-             * Must Change Password
-             * @default false
-             */
-            must_change_password: boolean;
             /**
              * Google Linked
              * @default false
@@ -2134,14 +2023,6 @@ export interface components {
             /** Status */
             status: string;
         };
-        /**
-         * TemporaryPasswordOut
-         * @description Shown once to the admin; the user must change it at the next sign-in.
-         */
-        TemporaryPasswordOut: {
-            /** Password */
-            password: string;
-        };
         /** TokenPair */
         TokenPair: {
             /** Access Token */
@@ -2161,19 +2042,12 @@ export interface components {
              * Format: email
              */
             email: string;
-            /** Password */
-            password: string;
             /** Full Name */
             full_name: string;
             /** Role */
             role: string;
             /** Student Code */
             student_code?: string | null;
-            /**
-             * Must Change Password
-             * @default false
-             */
-            must_change_password: boolean;
         };
         /** UserOut */
         UserOut: {
@@ -2208,39 +2082,6 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    login_api_v1_auth_login_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/x-www-form-urlencoded": components["schemas"]["Body_login_api_v1_auth_login_post"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TokenPair"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     providers_api_v1_auth_providers_get: {
         parameters: {
             query?: never;
@@ -2360,39 +2201,6 @@ export interface operations {
             };
         };
     };
-    link_google_api_v1_auth_google_link_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GoogleCredentialIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TokenPair"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     refresh_api_v1_auth_refresh_post: {
         parameters: {
             query?: never;
@@ -2403,39 +2211,6 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["RefreshIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TokenPair"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    change_password_api_v1_auth_change_password_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ChangePasswordIn"];
             };
         };
         responses: {
@@ -2669,37 +2444,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminUserOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    reset_password_api_v1_admin_users__user_id__reset_password_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                user_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TemporaryPasswordOut"];
                 };
             };
             /** @description Validation Error */

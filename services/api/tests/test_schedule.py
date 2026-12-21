@@ -215,13 +215,12 @@ def test_timetable_permissions(client, admin_headers, setup) -> None:
         headers=admin_headers,
         json={
             "email": "gv2@school.edu",
-            "password": "lecturer-456",
             "full_name": "Cô B",
             "role": "lecturer",
         },
     )
-    other = login(client, "gv2@school.edu", "lecturer-456")
-    student = login(client, "sv1@school.edu", "student-123")
+    other = login(client, "gv2@school.edu")
+    student = login(client, "sv1@school.edu")
     for h in (other, student):
         assert client.get(f"{API}/classes/{class_id}/schedules", headers=h).status_code == 403
         assert (
@@ -263,8 +262,8 @@ def test_timetable_permissions(client, admin_headers, setup) -> None:
 
 def test_student_timetable(client, admin_headers, setup) -> None:
     class_id, lect, sid = setup
-    sv1 = login(client, "sv1@school.edu", "student-123")
-    sv2 = login(client, "sv2@school.edu", "student-123")
+    sv1 = login(client, "sv1@school.edu")
+    sv2 = login(client, "sv2@school.edu")
     week = {"from": "2027-01-04", "to": "2027-01-10"}
 
     def mine(h: dict[str, str], **params: str) -> list[dict]:

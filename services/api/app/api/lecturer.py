@@ -164,7 +164,7 @@ def add_class_students(
 def add_class_student(
     class_id: int, body: AddStudentIn, db: DB, user: LecturerUser
 ) -> ImportedAccountOut:
-    """Add one student to an existing class; a new account gets a one-time password."""
+    """Add one student to an existing class, creating the account (Google sign-in) if needed."""
     cls = class_for(db, user, class_id)
     try:
         account = add_student(
@@ -222,7 +222,7 @@ async def import_class_roster(
         semester=semester.strip(),
         semester_end=semester_end,
     )
-    created = sum(1 for a in accounts if a.password)
+    created = sum(1 for a in accounts if a.created)
     audit(
         db,
         user.id,

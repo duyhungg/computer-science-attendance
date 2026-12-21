@@ -25,7 +25,7 @@ def selfies(colour: tuple[int, int, int]) -> list[Any]:
 
 
 def student(client: TestClient, i: int) -> dict[str, str]:
-    h = login(client, f"sv{i}@school.edu", "student-123")
+    h = login(client, f"sv{i}@school.edu")
     assert client.post(f"{API}/students/me/consent", headers=h).status_code == 201
     return h
 

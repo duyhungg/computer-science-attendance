@@ -1,19 +1,14 @@
-from typing import Annotated
-
 import jwt
-from fastapi import APIRouter, Depends, HTTPException, Request, status
-from fastapi.security import OAuth2PasswordRequestForm
+from fastapi import APIRouter, HTTPException, Request, status
 from sqlalchemy import select
 
 from app.core import ratelimit
 from app.core.config import get_settings
 from app.core.deps import DB, CurrentUser
-from app.core.errors import bad_request
-from app.core.security import create_token, decode_token, hash_password, verify_password
+from app.core.security import create_token, decode_token
 from app.models import Student, User
 from app.schemas import (
     AuthProvidersOut,
-    ChangePasswordIn,
     GoogleCodeIn,
     GoogleCredentialIn,
     GoogleCredentialOut,
@@ -25,7 +20,6 @@ from app.schemas import (
     TokenPair,
 )
 from app.services import google_auth
-from app.services.audit import audit
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -35,25 +29,6 @@ def _tokens(user: User) -> TokenPair:
         access_token=create_token(user.id, user.role, "access"),
         refresh_token=create_token(user.id, user.role, "refresh", user.token_version),
     )
-
-
-@router.post("/login", response_model=TokenPair)
-def login(
-    request: Request, db: DB, form: Annotated[OAuth2PasswordRequestForm, Depends()]
-) -> TokenPair:
-    s = get_settings()
-    username = form.username.strip()
-    # Per IP (behind Caddy this is the real client IP, see Dockerfile) and per account, so
-    # one class logging in together is not blocked and one account cannot be brute-forced.
-    ratelimit.check("login-ip", ratelimit.client_ip(request), s.rate_login_per_ip)
-    ratelimit.check("login-account", username.lower(), s.rate_login_per_account)
-    if "@" in username:
-        user = db.scalar(select(User).where(User.email == username.lower()))
-    else:  # students may log in with their student code
-        user = db.scalar(select(User).join(Student).where(Student.student_code == username))
-    if user is None or not user.is_active or not verify_password(form.password, user.password_hash):
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Sai tài khoản hoặc mật khẩu")
-    return _tokens(user)
 
 
 @router.get("/providers", response_model=AuthProvidersOut)
@@ -112,14 +87,6 @@ def signup_google(body: GoogleSignupIn, request: Request, db: DB) -> TokenPair:
     return _tokens(user)
 
 
-@router.post("/google/link", response_model=TokenPair)
-def link_google(body: GoogleCredentialIn, db: DB, user: CurrentUser) -> TokenPair:
-    """Link the signed-in account to a Google account (needed for personal Gmail)."""
-    google_auth.link(db, user, _google_identity(body.credential))
-    db.commit()
-    return _tokens(user)  # token_version may have changed: hand out fresh tokens
-
-
 @router.post("/refresh", response_model=TokenPair)
 def refresh(body: RefreshIn, db: DB) -> TokenPair:
     try:
@@ -129,22 +96,6 @@ def refresh(body: RefreshIn, db: DB) -> TokenPair:
     user = db.get(User, int(payload["sub"]))
     if user is None or not user.is_active or payload.get("ver", 0) != user.token_version:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Phiên đăng nhập hết hạn")
-    return _tokens(user)
-
-
-@router.post("/change-password", response_model=TokenPair)
-def change_password(body: ChangePasswordIn, db: DB, user: CurrentUser) -> TokenPair:
-    """Change the password; every refresh token issued before stops working."""
-    ratelimit.check("change-password", str(user.id), get_settings().rate_login_per_account)
-    if not verify_password(body.current_password, user.password_hash):
-        raise bad_request("Mật khẩu hiện tại không đúng")
-    if body.new_password == body.current_password:
-        raise bad_request("Mật khẩu mới phải khác mật khẩu cũ")
-    user.password_hash = hash_password(body.new_password)
-    user.must_change_password = False
-    user.token_version += 1
-    audit(db, user.id, "change_password", "user", user.id)
-    db.commit()
     return _tokens(user)
 
 
@@ -158,6 +109,5 @@ def me(user: CurrentUser, db: DB) -> MeOut:
         role=user.role,
         student_id=student.id if student else None,
         student_code=student.student_code if student else None,
-        must_change_password=user.must_change_password,
         google_linked=user.google_sub is not None,
     )

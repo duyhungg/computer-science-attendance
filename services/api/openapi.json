@@ -5,47 +5,6 @@
   "version": "0.1.0"
  },
  "paths": {
-  "/api/v1/auth/login": {
-   "post": {
-    "tags": [
-     "auth"
-    ],
-    "summary": "Login",
-    "operationId": "login_api_v1_auth_login_post",
-    "requestBody": {
-     "content": {
-      "application/x-www-form-urlencoded": {
-       "schema": {
-        "$ref": "#/components/schemas/Body_login_api_v1_auth_login_post"
-       }
-      }
-     },
-     "required": true
-    },
-    "responses": {
-     "200": {
-      "description": "Successful Response",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/TokenPair"
-        }
-       }
-      }
-     },
-     "422": {
-      "description": "Validation Error",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
   "/api/v1/auth/providers": {
    "get": {
     "tags": [
@@ -194,53 +153,6 @@
     }
    }
   },
-  "/api/v1/auth/google/link": {
-   "post": {
-    "tags": [
-     "auth"
-    ],
-    "summary": "Link Google",
-    "description": "Link the signed-in account to a Google account (needed for personal Gmail).",
-    "operationId": "link_google_api_v1_auth_google_link_post",
-    "requestBody": {
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/GoogleCredentialIn"
-       }
-      }
-     },
-     "required": true
-    },
-    "responses": {
-     "200": {
-      "description": "Successful Response",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/TokenPair"
-        }
-       }
-      }
-     },
-     "422": {
-      "description": "Validation Error",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      }
-     }
-    },
-    "security": [
-     {
-      "OAuth2PasswordBearer": []
-     }
-    ]
-   }
-  },
   "/api/v1/auth/refresh": {
    "post": {
     "tags": [
@@ -282,53 +194,6 @@
     }
    }
   },
-  "/api/v1/auth/change-password": {
-   "post": {
-    "tags": [
-     "auth"
-    ],
-    "summary": "Change Password",
-    "description": "Change the password; every refresh token issued before stops working.",
-    "operationId": "change_password_api_v1_auth_change_password_post",
-    "requestBody": {
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/ChangePasswordIn"
-       }
-      }
-     },
-     "required": true
-    },
-    "responses": {
-     "200": {
-      "description": "Successful Response",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/TokenPair"
-        }
-       }
-      }
-     },
-     "422": {
-      "description": "Validation Error",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      }
-     }
-    },
-    "security": [
-     {
-      "OAuth2PasswordBearer": []
-     }
-    ]
-   }
-  },
   "/api/v1/auth/me": {
    "get": {
     "tags": [
@@ -350,7 +215,7 @@
     },
     "security": [
      {
-      "OAuth2PasswordBearer": []
+      "HTTPBearer": []
      }
     ]
    }
@@ -364,7 +229,7 @@
     "operationId": "create_user_api_v1_admin_users_post",
     "security": [
      {
-      "OAuth2PasswordBearer": []
+      "HTTPBearer": []
      }
     ],
     "requestBody": {
@@ -409,7 +274,7 @@
     "operationId": "list_users_api_v1_admin_users_get",
     "security": [
      {
-      "OAuth2PasswordBearer": []
+      "HTTPBearer": []
      }
     ],
     "parameters": [
@@ -504,7 +369,7 @@
     "operationId": "create_class_api_v1_admin_classes_post",
     "security": [
      {
-      "OAuth2PasswordBearer": []
+      "HTTPBearer": []
      }
     ],
     "requestBody": {
@@ -548,7 +413,7 @@
     "operationId": "list_classes_api_v1_admin_classes_get",
     "security": [
      {
-      "OAuth2PasswordBearer": []
+      "HTTPBearer": []
      }
     ],
     "parameters": [
@@ -607,7 +472,7 @@
     "operationId": "enroll_students_api_v1_admin_classes__class_id__enrollments_post",
     "security": [
      {
-      "OAuth2PasswordBearer": []
+      "HTTPBearer": []
      }
     ],
     "parameters": [
@@ -667,7 +532,7 @@
     "operationId": "update_user_api_v1_admin_users__user_id__patch",
     "security": [
      {
-      "OAuth2PasswordBearer": []
+      "HTTPBearer": []
      }
     ],
     "parameters": [
@@ -715,53 +580,6 @@
     }
    }
   },
-  "/api/v1/admin/users/{user_id}/reset-password": {
-   "post": {
-    "tags": [
-     "admin"
-    ],
-    "summary": "Reset Password",
-    "operationId": "reset_password_api_v1_admin_users__user_id__reset_password_post",
-    "security": [
-     {
-      "OAuth2PasswordBearer": []
-     }
-    ],
-    "parameters": [
-     {
-      "name": "user_id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "integer",
-       "title": "User Id"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "Successful Response",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/TemporaryPasswordOut"
-        }
-       }
-      }
-     },
-     "422": {
-      "description": "Validation Error",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
   "/api/v1/admin/classes/{class_id}": {
    "patch": {
     "tags": [
@@ -771,7 +589,7 @@
     "operationId": "change_lecturer_api_v1_admin_classes__class_id__patch",
     "security": [
      {
-      "OAuth2PasswordBearer": []
+      "HTTPBearer": []
      }
     ],
     "parameters": [
@@ -822,7 +640,7 @@
     "operationId": "audit_logs_api_v1_admin_audit_logs_get",
     "security": [
      {
-      "OAuth2PasswordBearer": []
+      "HTTPBearer": []
      }
     ],
     "parameters": [
@@ -954,7 +772,7 @@
     },
     "security": [
      {
-      "OAuth2PasswordBearer": []
+      "HTTPBearer": []
      }
     ]
    },
@@ -999,7 +817,7 @@
     },
     "security": [
      {
-      "OAuth2PasswordBearer": []
+      "HTTPBearer": []
      }
     ]
    }
@@ -1014,7 +832,7 @@
     "operationId": "add_class_students_api_v1_classes__class_id__students_bulk_post",
     "security": [
      {
-      "OAuth2PasswordBearer": []
+      "HTTPBearer": []
      }
     ],
     "parameters": [
@@ -1068,11 +886,11 @@
      "lecturer"
     ],
     "summary": "Add Class Student",
-    "description": "Add one student to an existing class; a new account gets a one-time password.",
+    "description": "Add one student to an existing class, creating the account (Google sign-in) if needed.",
     "operationId": "add_class_student_api_v1_classes__class_id__students_post",
     "security": [
      {
-      "OAuth2PasswordBearer": []
+      "HTTPBearer": []
      }
     ],
     "parameters": [
@@ -1161,7 +979,7 @@
     },
     "security": [
      {
-      "OAuth2PasswordBearer": []
+      "HTTPBearer": []
      }
     ]
    }
@@ -1207,7 +1025,7 @@
     },
     "security": [
      {
-      "OAuth2PasswordBearer": []
+      "HTTPBearer": []
      }
     ]
    }
@@ -1221,7 +1039,7 @@
     "operationId": "get_class_api_v1_classes__class_id__get",
     "security": [
      {
-      "OAuth2PasswordBearer": []
+      "HTTPBearer": []
      }
     ],
     "parameters": [
@@ -1266,7 +1084,7 @@
     "operationId": "update_class_api_v1_classes__class_id__patch",
     "security": [
      {
-      "OAuth2PasswordBearer": []
+      "HTTPBearer": []
      }
     ],
     "parameters": [
@@ -1323,7 +1141,7 @@
     "operationId": "get_roster_api_v1_classes__class_id__roster_get",
     "security": [
      {
-      "OAuth2PasswordBearer": []
+      "HTTPBearer": []
      }
     ],
     "parameters": [
@@ -1374,7 +1192,7 @@
     "operationId": "list_sessions_api_v1_classes__class_id__sessions_get",
     "security": [
      {
-      "OAuth2PasswordBearer": []
+      "HTTPBearer": []
      }
     ],
     "parameters": [
@@ -1423,7 +1241,7 @@
     "operationId": "open_session_api_v1_classes__class_id__sessions_post",
     "security": [
      {
-      "OAuth2PasswordBearer": []
+      "HTTPBearer": []
      }
     ],
     "parameters": [
@@ -1480,7 +1298,7 @@
     "operationId": "class_report_api_v1_classes__class_id__report_xlsx_get",
     "security": [
      {
-      "OAuth2PasswordBearer": []
+      "HTTPBearer": []
      }
     ],
     "parameters": [
@@ -1525,7 +1343,7 @@
     "operationId": "class_stats_api_v1_classes__class_id__stats_get",
     "security": [
      {
-      "OAuth2PasswordBearer": []
+      "HTTPBearer": []
      }
     ],
     "parameters": [
@@ -1572,7 +1390,7 @@
     "operationId": "get_session_api_v1_sessions__session_id__get",
     "security": [
      {
-      "OAuth2PasswordBearer": []
+      "HTTPBearer": []
      }
     ],
     "parameters": [
@@ -1619,7 +1437,7 @@
     "operationId": "open_round_api_v1_sessions__session_id__rounds_post",
     "security": [
      {
-      "OAuth2PasswordBearer": []
+      "HTTPBearer": []
      }
     ],
     "parameters": [
@@ -1666,7 +1484,7 @@
     "operationId": "session_attendance_api_v1_sessions__session_id__attendance_get",
     "security": [
      {
-      "OAuth2PasswordBearer": []
+      "HTTPBearer": []
      }
     ],
     "parameters": [
@@ -1715,7 +1533,7 @@
     "operationId": "patch_attendance_api_v1_sessions__session_id__attendance_patch",
     "security": [
      {
-      "OAuth2PasswordBearer": []
+      "HTTPBearer": []
      }
     ],
     "parameters": [
@@ -1776,7 +1594,7 @@
     "operationId": "close_session_api_v1_sessions__session_id__close_post",
     "security": [
      {
-      "OAuth2PasswordBearer": []
+      "HTTPBearer": []
      }
     ],
     "parameters": [
@@ -1823,7 +1641,7 @@
     "operationId": "list_suggestions_api_v1_sessions__session_id__suggestions_get",
     "security": [
      {
-      "OAuth2PasswordBearer": []
+      "HTTPBearer": []
      }
     ],
     "parameters": [
@@ -1874,7 +1692,7 @@
     "operationId": "decide_suggestion_api_v1_suggestions__suggestion_id__decision_post",
     "security": [
      {
-      "OAuth2PasswordBearer": []
+      "HTTPBearer": []
      }
     ],
     "parameters": [
@@ -1931,7 +1749,7 @@
     "operationId": "list_appeals_api_v1_sessions__session_id__appeals_get",
     "security": [
      {
-      "OAuth2PasswordBearer": []
+      "HTTPBearer": []
      }
     ],
     "parameters": [
@@ -1983,7 +1801,7 @@
     "operationId": "my_class_appeals_api_v1_appeals_get",
     "security": [
      {
-      "OAuth2PasswordBearer": []
+      "HTTPBearer": []
      }
     ],
     "parameters": [
@@ -2042,7 +1860,7 @@
     "operationId": "resolve_appeal_api_v1_appeals__appeal_id__resolve_post",
     "security": [
      {
-      "OAuth2PasswordBearer": []
+      "HTTPBearer": []
      }
     ],
     "parameters": [
@@ -2099,7 +1917,7 @@
     "operationId": "upload_photo_api_v1_rounds__round_id__photos_post",
     "security": [
      {
-      "OAuth2PasswordBearer": []
+      "HTTPBearer": []
      }
     ],
     "parameters": [
@@ -2156,7 +1974,7 @@
     "operationId": "photo_image_api_v1_photos__photo_id__image_get",
     "security": [
      {
-      "OAuth2PasswordBearer": []
+      "HTTPBearer": []
      }
     ],
     "parameters": [
@@ -2201,7 +2019,7 @@
     "operationId": "round_result_api_v1_rounds__round_id__result_get",
     "security": [
      {
-      "OAuth2PasswordBearer": []
+      "HTTPBearer": []
      }
     ],
     "parameters": [
@@ -2248,7 +2066,7 @@
     "operationId": "confirm_round_api_v1_rounds__round_id__confirm_post",
     "security": [
      {
-      "OAuth2PasswordBearer": []
+      "HTTPBearer": []
      }
     ],
     "parameters": [
@@ -2305,7 +2123,7 @@
     "operationId": "list_schedules_api_v1_classes__class_id__schedules_get",
     "security": [
      {
-      "OAuth2PasswordBearer": []
+      "HTTPBearer": []
      }
     ],
     "parameters": [
@@ -2354,7 +2172,7 @@
     "operationId": "create_schedule_api_v1_classes__class_id__schedules_post",
     "security": [
      {
-      "OAuth2PasswordBearer": []
+      "HTTPBearer": []
      }
     ],
     "parameters": [
@@ -2411,7 +2229,7 @@
     "operationId": "delete_schedule_api_v1_schedules__schedule_id__delete",
     "security": [
      {
-      "OAuth2PasswordBearer": []
+      "HTTPBearer": []
      }
     ],
     "parameters": [
@@ -2452,7 +2270,7 @@
     "operationId": "set_exception_api_v1_schedules__schedule_id__exceptions_put",
     "security": [
      {
-      "OAuth2PasswordBearer": []
+      "HTTPBearer": []
      }
     ],
     "parameters": [
@@ -2509,7 +2327,7 @@
     "operationId": "delete_exception_api_v1_schedule_exceptions__exception_id__delete",
     "security": [
      {
-      "OAuth2PasswordBearer": []
+      "HTTPBearer": []
      }
     ],
     "parameters": [
@@ -2550,7 +2368,7 @@
     "operationId": "class_occurrences_api_v1_classes__class_id__occurrences_get",
     "security": [
      {
-      "OAuth2PasswordBearer": []
+      "HTTPBearer": []
      }
     ],
     "parameters": [
@@ -2652,7 +2470,7 @@
     },
     "security": [
      {
-      "OAuth2PasswordBearer": []
+      "HTTPBearer": []
      }
     ]
    }
@@ -2686,7 +2504,7 @@
     },
     "security": [
      {
-      "OAuth2PasswordBearer": []
+      "HTTPBearer": []
      }
     ]
    },
@@ -2710,7 +2528,7 @@
     },
     "security": [
      {
-      "OAuth2PasswordBearer": []
+      "HTTPBearer": []
      }
     ]
    },
@@ -2728,7 +2546,7 @@
     },
     "security": [
      {
-      "OAuth2PasswordBearer": []
+      "HTTPBearer": []
      }
     ]
    }
@@ -2754,7 +2572,7 @@
     },
     "security": [
      {
-      "OAuth2PasswordBearer": []
+      "HTTPBearer": []
      }
     ]
    },
@@ -2799,7 +2617,7 @@
     },
     "security": [
      {
-      "OAuth2PasswordBearer": []
+      "HTTPBearer": []
      }
     ]
    }
@@ -2829,7 +2647,7 @@
     },
     "security": [
      {
-      "OAuth2PasswordBearer": []
+      "HTTPBearer": []
      }
     ]
    }
@@ -2844,7 +2662,7 @@
     "operationId": "my_timetable_api_v1_students_me_timetable_get",
     "security": [
      {
-      "OAuth2PasswordBearer": []
+      "HTTPBearer": []
      }
     ],
     "parameters": [
@@ -2937,7 +2755,7 @@
     },
     "security": [
      {
-      "OAuth2PasswordBearer": []
+      "HTTPBearer": []
      }
     ]
    }
@@ -2951,7 +2769,7 @@
     "operationId": "appeal_api_v1_students_me_attendance__session_id__appeals_post",
     "security": [
      {
-      "OAuth2PasswordBearer": []
+      "HTTPBearer": []
      }
     ],
     "parameters": [
@@ -3009,7 +2827,7 @@
     "operationId": "open_classes_api_v1_students_me_open_classes_get",
     "security": [
      {
-      "OAuth2PasswordBearer": []
+      "HTTPBearer": []
      }
     ],
     "parameters": [
@@ -3068,7 +2886,7 @@
     "operationId": "request_join_api_v1_students_me_open_classes__class_id__join_post",
     "security": [
      {
-      "OAuth2PasswordBearer": []
+      "HTTPBearer": []
      }
     ],
     "parameters": [
@@ -3129,7 +2947,7 @@
     "operationId": "cancel_request_api_v1_students_me_join_requests__request_id__delete",
     "security": [
      {
-      "OAuth2PasswordBearer": []
+      "HTTPBearer": []
      }
     ],
     "parameters": [
@@ -3169,7 +2987,7 @@
     "operationId": "class_requests_api_v1_classes__class_id__join_requests_get",
     "security": [
      {
-      "OAuth2PasswordBearer": []
+      "HTTPBearer": []
      }
     ],
     "parameters": [
@@ -3236,7 +3054,7 @@
     "operationId": "approve_api_v1_join_requests__request_id__approve_post",
     "security": [
      {
-      "OAuth2PasswordBearer": []
+      "HTTPBearer": []
      }
     ],
     "parameters": [
@@ -3283,7 +3101,7 @@
     "operationId": "reject_api_v1_join_requests__request_id__reject_post",
     "security": [
      {
-      "OAuth2PasswordBearer": []
+      "HTTPBearer": []
      }
     ],
     "parameters": [
@@ -3543,10 +3361,6 @@
       "type": "boolean",
       "title": "Google Linked"
      },
-     "must_change_password": {
-      "type": "boolean",
-      "title": "Must Change Password"
-     },
      "created_at": {
       "type": "string",
       "format": "date-time",
@@ -3562,7 +3376,6 @@
      "is_active",
      "student_code",
      "google_linked",
-     "must_change_password",
      "created_at"
     ],
     "title": "AdminUserOut"
@@ -4167,65 +3980,6 @@
     ],
     "title": "Body_import_class_roster_api_v1_classes_import_post"
    },
-   "Body_login_api_v1_auth_login_post": {
-    "properties": {
-     "grant_type": {
-      "anyOf": [
-       {
-        "type": "string",
-        "pattern": "^password$"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Grant Type"
-     },
-     "username": {
-      "type": "string",
-      "title": "Username"
-     },
-     "password": {
-      "type": "string",
-      "format": "password",
-      "title": "Password"
-     },
-     "scope": {
-      "type": "string",
-      "title": "Scope",
-      "default": ""
-     },
-     "client_id": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Client Id"
-     },
-     "client_secret": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "format": "password",
-      "title": "Client Secret"
-     }
-    },
-    "type": "object",
-    "required": [
-     "username",
-     "password"
-    ],
-    "title": "Body_login_api_v1_auth_login_post"
-   },
    "Body_preview_roster_import_api_v1_classes_import_preview_post": {
     "properties": {
      "file": {
@@ -4255,26 +4009,6 @@
      "file"
     ],
     "title": "Body_upload_photo_api_v1_rounds__round_id__photos_post"
-   },
-   "ChangePasswordIn": {
-    "properties": {
-     "current_password": {
-      "type": "string",
-      "title": "Current Password"
-     },
-     "new_password": {
-      "type": "string",
-      "maxLength": 128,
-      "minLength": 8,
-      "title": "New Password"
-     }
-    },
-    "type": "object",
-    "required": [
-     "current_password",
-     "new_password"
-    ],
-    "title": "ChangePasswordIn"
    },
    "ClassCreate": {
     "properties": {
@@ -4784,21 +4518,6 @@
       "type": "string",
       "title": "Full Name"
      },
-     "login": {
-      "type": "string",
-      "title": "Login"
-     },
-     "password": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Password"
-     },
      "email": {
       "anyOf": [
        {
@@ -4809,14 +4528,17 @@
        }
       ],
       "title": "Email"
+     },
+     "created": {
+      "type": "boolean",
+      "title": "Created",
+      "default": false
      }
     },
     "type": "object",
     "required": [
      "student_code",
-     "full_name",
-     "login",
-     "password"
+     "full_name"
     ],
     "title": "ImportedAccountOut"
    },
@@ -5008,11 +4730,6 @@
        }
       ],
       "title": "Student Code"
-     },
-     "must_change_password": {
-      "type": "boolean",
-      "title": "Must Change Password",
-      "default": false
      },
      "google_linked": {
       "type": "boolean",
@@ -6356,20 +6073,6 @@
     ],
     "title": "SuggestionOut"
    },
-   "TemporaryPasswordOut": {
-    "properties": {
-     "password": {
-      "type": "string",
-      "title": "Password"
-     }
-    },
-    "type": "object",
-    "required": [
-     "password"
-    ],
-    "title": "TemporaryPasswordOut",
-    "description": "Shown once to the admin; the user must change it at the next sign-in."
-   },
    "TokenPair": {
     "properties": {
      "access_token": {
@@ -6400,11 +6103,6 @@
       "format": "email",
       "title": "Email"
      },
-     "password": {
-      "type": "string",
-      "minLength": 8,
-      "title": "Password"
-     },
      "full_name": {
       "type": "string",
       "title": "Full Name"
@@ -6424,17 +6122,11 @@
        }
       ],
       "title": "Student Code"
-     },
-     "must_change_password": {
-      "type": "boolean",
-      "title": "Must Change Password",
-      "default": false
      }
     },
     "type": "object",
     "required": [
      "email",
-     "password",
      "full_name",
      "role"
     ],
@@ -6510,14 +6202,9 @@
    }
   },
   "securitySchemes": {
-   "OAuth2PasswordBearer": {
-    "type": "oauth2",
-    "flows": {
-     "password": {
-      "scopes": {},
-      "tokenUrl": "/api/v1/auth/login"
-     }
-    }
+   "HTTPBearer": {
+    "type": "http",
+    "scheme": "bearer"
    }
   }
  }

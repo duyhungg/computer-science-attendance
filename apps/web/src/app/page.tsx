@@ -14,10 +14,7 @@ export default function Home() {
       return;
     }
     api<Me>("/auth/me")
-      .then((me) => {
-        if (me.must_change_password) router.replace("/account/password");
-        else router.replace(me.role === "student" ? "/student" : me.role === "admin" ? "/admin" : "/lecturer");
-      })
+      .then((me) => router.replace(me.role === "student" ? "/student" : me.role === "admin" ? "/admin" : "/lecturer"))
       .catch(() => router.replace("/login"));
   }, [router]);
   return (

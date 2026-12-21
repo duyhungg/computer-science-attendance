@@ -9,7 +9,7 @@ from sqlalchemy import select, update
 
 from app.core.config import get_settings
 from app.core.db import get_sessionmaker
-from app.models import AuditLog, Role, User
+from app.models import AuditLog, User
 from app.services import google_auth
 from app.services.google_auth import GoogleIdentity, InvalidGoogleToken
 from tests.conftest import login
@@ -217,7 +217,7 @@ def test_new_google_account_signs_up_as_a_student(client, admin_headers) -> None
     h = {"Authorization": f"Bearer {r.json()['access_token']}"}
     me = client.get(f"{API}/auth/me", headers=h).json()
     assert me["role"] == "student" and me["student_code"] == "SV100"
-    assert me["google_linked"] is True and me["must_change_password"] is False
+    assert me["google_linked"] is True
     # No class by itself, and no lecturer rights.
     assert client.get(f"{API}/students/me/attendance", headers=h).json() == []
     assert client.get(f"{API}/classes", headers=h).status_code == 403
@@ -248,35 +248,25 @@ def test_disabled_account_is_told_so(client, admin_headers) -> None:
     assert r.status_code == 403 and "khoá" in r.json()["detail"]
 
 
-def test_personal_gmail_after_linking(client, admin_headers) -> None:
+def test_password_sign_in_is_gone(client, admin_headers) -> None:
+    """ADR 0006: Google is the only way in."""
     setup_class(client, admin_headers)
-    h = login(client, "sv2@school.edu", "student-123")
-    assert google(client, "tok-personal", headers=h, path="/link").status_code == 200
-    h2 = bearer(google(client, "tok-personal"))
-    assert client.get(f"{API}/auth/me", headers=h2).json()["student_code"] == "SV002"
-    # The same Google account cannot be linked to a second user.
-    other = login(client, "sv3@school.edu", "student-123")
-    assert google(client, "tok-personal", headers=other, path="/link").status_code == 409
-    # Linking needs a signed-in user.
-    assert google(client, "tok-personal", path="/link").status_code == 401
-
-
-def test_google_sign_in_retires_a_generated_password(client, admin_headers) -> None:
-    setup_class(client, admin_headers)
-    db = get_sessionmaker()()
-    user = db.scalar(select(User).where(User.email == "sv1@school.edu"))
-    assert user is not None
-    user.must_change_password = True  # as for a roster import
-    db.commit()
-    db.close()
-    h = bearer(google(client, "tok-student-school"))
-    me = client.get(f"{API}/auth/me", headers=h).json()
-    assert me["must_change_password"] is False
-    assert client.get(f"{API}/students/me/attendance", headers=h).status_code == 200
-    r = client.post(
-        f"{API}/auth/login", data={"username": "sv1@school.edu", "password": "student-123"}
+    form = {"username": "sv1@school.edu", "password": "anything"}
+    assert client.post(f"{API}/auth/login", data=form).status_code in (404, 405)
+    h = login(client, "sv1@school.edu")
+    body = {"current_password": "a" * 8, "new_password": "b" * 8}
+    assert client.post(f"{API}/auth/change-password", json=body, headers=h).status_code in (
+        404,
+        405,
     )
-    assert r.status_code == 401  # the printed password no longer works
+    # Sign-in links the Google account itself: there is no separate linking step.
+    assert client.post(
+        f"{API}/auth/google/link", json={"credential": "x" * 30}, headers=h
+    ).status_code in (
+        404,
+        405,
+    )
+    assert client.get(f"{API}/auth/me").status_code == 401  # no token, no access
 
 
 def test_disabled_when_no_client_id(client, monkeypatch) -> None:
@@ -315,9 +305,6 @@ def test_student_domains_tolerate_at_sign_and_spaces(monkeypatch) -> None:
 @pytest.mark.parametrize("key", ["tok-lecturer", "tok-student-school"])
 def test_second_google_sign_in_uses_the_stored_link(client, admin_headers, key) -> None:
     setup_class(client, admin_headers)
-    with get_sessionmaker()() as db:  # students as created by a roster import
-        db.execute(update(User).where(User.role == Role.STUDENT).values(must_change_password=True))
-        db.commit()
     first = google(client, key)
     assert first.status_code == 200, first.text
     for _ in range(2):  # log out, sign in again with the same Google account

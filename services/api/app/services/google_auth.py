@@ -7,7 +7,6 @@ are still created by an admin, and an existing student code is never handed to a
 
 from __future__ import annotations
 
-import secrets
 from dataclasses import dataclass
 
 from fastapi import HTTPException
@@ -17,7 +16,6 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.errors import bad_request, conflict, forbidden
-from app.core.security import hash_password
 from app.models import Role, Student, User
 from app.services.audit import audit
 
@@ -169,14 +167,6 @@ def find_user(db: Session, ident: GoogleIdentity) -> User | None:
     )
 
 
-def _retire_generated_password(user: User) -> None:
-    """A password printed for a roster import must not stay valid once Google is in use."""
-    if user.must_change_password:
-        user.password_hash = hash_password(secrets.token_urlsafe(32))
-        user.must_change_password = False
-        user.token_version += 1
-
-
 def link(db: Session, user: User, ident: GoogleIdentity) -> None:
     if user.google_sub == ident.sub:
         return
@@ -186,7 +176,6 @@ def link(db: Session, user: User, ident: GoogleIdentity) -> None:
     if other is not None:
         raise conflict("Tài khoản Google này đã liên kết với người dùng khác")
     user.google_sub = ident.sub
-    _retire_generated_password(user)
     audit(db, user.id, "link_google", "user", user.id)
 
 
@@ -195,9 +184,8 @@ def _not_linked(ident: GoogleIdentity) -> HTTPException:
     # Returned to the caller only (their own address), never logged.
     return forbidden(
         f"Tài khoản Google {ident.email or 'này'} chưa được liên kết với tài khoản nào. "
-        "Nếu bạn có nhiều tài khoản Google, hãy chọn đúng tài khoản đã liên kết; "
-        "nếu chưa liên kết, đăng nhập bằng mật khẩu một lần rồi chọn “Liên kết Google” "
-        "trong trang Tài khoản & bảo mật."
+        "Nếu bạn có nhiều tài khoản Google, hãy chọn đúng tài khoản (email trường hoặc email "
+        "đã đăng ký với nhà trường); nếu vẫn không được, liên hệ giảng viên hoặc quản trị viên."
     )
 
 
@@ -237,7 +225,7 @@ def sign_up(db: Session, ident: GoogleIdentity, student_code: str, full_name: st
     if _student_by_code(db, student_code) is not None:
         # Never hand an existing student's account (and attendance) to whoever types the code.
         raise conflict(
-            "MSSV này đã có tài khoản. Hãy đăng nhập bằng mật khẩu rồi liên kết Google, "
+            "MSSV này đã có tài khoản. Hãy đăng nhập bằng email trường của bạn, "
             "hoặc báo giảng viên nếu đây không phải tài khoản của bạn."
         )
     return _create_student(db, ident, student_code.strip(), full_name.strip())
@@ -246,8 +234,6 @@ def sign_up(db: Session, ident: GoogleIdentity, student_code: str, full_name: st
 def _create_student(db: Session, ident: GoogleIdentity, code: str, full_name: str) -> User:
     user = User(
         email=ident.email,
-        # Google is the way in; the password is random until the student sets one.
-        password_hash=hash_password(secrets.token_urlsafe(32)),
         full_name=full_name,
         role=Role.STUDENT,
         google_sub=ident.sub,

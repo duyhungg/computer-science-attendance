@@ -6,7 +6,6 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, aliased
 
 from app.core.errors import bad_request, not_found
-from app.core.security import hash_password
 from app.models import AuditLog, Class, Enrollment, Role, Student, User
 from app.schemas import (
     AdminClassOut,
@@ -17,7 +16,6 @@ from app.schemas import (
     AuditLogPage,
 )
 from app.services.audit import audit
-from app.services.roster_import import generate_password
 
 
 def _like(q: str) -> str:
@@ -34,7 +32,6 @@ def _user_out(u: User, code: str | None) -> AdminUserOut:
         is_active=u.is_active,
         student_code=code,
         google_linked=u.google_sub is not None,
-        must_change_password=u.must_change_password,
         created_at=u.created_at,
     )
 
@@ -84,20 +81,6 @@ def update_user(db: Session, admin: User, user_id: int, body: AdminUserUpdate) -
         audit(db, admin.id, "update", "user", user.id, before=before, after=after)
     db.commit()
     return _user_out(user, user.student.student_code if user.student else None)
-
-
-def reset_password(db: Session, admin: User, user_id: int) -> str:
-    """A temporary password the user must change at the next sign-in; old sessions end."""
-    user = _get_user(db, user_id)
-    if user.id == admin.id:
-        raise bad_request("Đổi mật khẩu của chính bạn trong trang Tài khoản & bảo mật")
-    password = generate_password()
-    user.password_hash = hash_password(password)
-    user.must_change_password = True
-    user.token_version += 1
-    audit(db, admin.id, "reset_password", "user", user.id)
-    db.commit()
-    return password
 
 
 def list_classes(db: Session, q: str | None) -> list[AdminClassOut]:

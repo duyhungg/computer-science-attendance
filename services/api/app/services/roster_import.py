@@ -10,8 +10,6 @@ from __future__ import annotations
 
 import io
 import re
-import secrets
-import string
 import unicodedata
 from dataclasses import dataclass, field
 from datetime import date
@@ -20,7 +18,6 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.core.security import hash_password
 from app.models import Class, Enrollment, Role, Student, User
 from app.services.audit import audit
 
@@ -166,18 +163,12 @@ def parse_roster(data: bytes, filename: str) -> ParsedRoster:
     return out
 
 
-def generate_password() -> str:
-    alphabet = string.ascii_letters + string.digits
-    return "".join(secrets.choice(alphabet) for _ in range(10))
-
-
 @dataclass
 class ImportedAccount:
     student_code: str
     full_name: str
-    login: str
-    password: str | None  # None when the account already existed
     email: str | None = None
+    created: bool = False  # False when the account already existed
 
 
 def import_roster(
@@ -210,15 +201,12 @@ def import_roster(
     accounts: list[ImportedAccount] = []
     for s in roster.students:
         student = existing.get(s.student_code)
-        password = None
+        created = student is None
         if student is None:
-            password = generate_password()
             user = User(
                 email=f"{s.student_code.lower()}@{domain}",
-                password_hash=hash_password(password),
                 full_name=s.full_name,
                 role=Role.STUDENT,
-                must_change_password=True,
             )
             db.add(user)
             db.flush()
@@ -230,8 +218,8 @@ def import_roster(
             ImportedAccount(
                 student_code=s.student_code,
                 full_name=student.full_name,
-                login=s.student_code,
-                password=password,
+                email=student.user.email,
+                created=created,
             )
         )
     db.flush()
@@ -259,19 +247,12 @@ def add_student(
     code = student_code.strip()
     email = email.strip().lower() if email else None
     student = db.scalar(select(Student).where(func.lower(Student.student_code) == code.lower()))
-    password = None
+    created = student is None
     if student is None:
         login_email = email or f"{code.lower()}@{get_settings().student_email_domain}"
         if db.scalar(select(User.id).where(User.email == login_email)) is not None:
             raise AddStudentError("Email này đã thuộc về một tài khoản khác")
-        password = generate_password()
-        user = User(
-            email=login_email,
-            password_hash=hash_password(password),
-            full_name=full_name.strip(),
-            role=Role.STUDENT,
-            must_change_password=True,
-        )
+        user = User(email=login_email, full_name=full_name.strip(), role=Role.STUDENT)
         db.add(user)
         db.flush()
         student = Student(user_id=user.id, student_code=code, full_name=full_name.strip())
@@ -293,12 +274,11 @@ def add_student(
         "enroll",
         "class",
         cls.id,
-        after={"student_id": student.id, "created_account": password is not None},
+        after={"student_id": student.id, "created_account": created},
     )
     return ImportedAccount(
         student_code=student.student_code,
         full_name=student.full_name,
-        login=student.student_code,
-        password=password,
         email=student.user.email,
+        created=created,
     )
