@@ -1,4 +1,4 @@
-"""Job routing: enrollment selfies jump ahead of class photos."""
+"""Job routing: enrollment selfies jump ahead of class photos, background work goes last."""
 
 from types import SimpleNamespace
 from typing import Any
@@ -30,8 +30,7 @@ def rq_backend(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, Any, tuple[An
 
 
 def test_enrollment_queue_is_taken_first() -> None:
-    assert queue.QUEUES[0] == queue.ENROLLMENT_QUEUE
-    assert queue.DEFAULT_QUEUE in queue.QUEUES
+    assert queue.QUEUES == (queue.ENROLLMENT_QUEUE, queue.DEFAULT_QUEUE, queue.BACKGROUND_QUEUE)
 
 
 def test_enqueue_routes_to_the_named_queue(rq_backend: list[Any]) -> None:

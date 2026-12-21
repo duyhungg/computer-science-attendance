@@ -4596,6 +4596,17 @@
         "type": "null"
        }
       ]
+     },
+     "queue_ahead": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Queue Ahead"
      }
     },
     "type": "object",

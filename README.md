@@ -61,6 +61,7 @@ cd services/ai && pytest       # 8 test matching
 1. VPS 4 vCPU / 8 GB RAM, cài Docker. Trỏ tên miền về IP của VPS.
 2. `git clone`, tạo `.env` với `APP_ENV=production`, `DOMAIN=diemdanh.ten-mien.vn`, `CORS_ORIGINS=https://diemdanh.ten-mien.vn` và secret mạnh (`APP_ENV=production` từ chối khởi động nếu `JWT_SECRET` yếu).
 3. `docker compose up -d --build`. Caddy tự xin chứng chỉ HTTPS.
+   Cả lớp đăng ký khuôn mặt cùng lúc: chạy nhiều worker bằng `WORKER_REPLICAS` và `ONNX_THREADS` trong `.env` (ví dụ 8 nhân: `WORKER_REPLICAS=3`, `ONNX_THREADS=2`; mỗi worker cần khoảng 0,5–1 GB RAM).
 4. Đặt cron hằng ngày: `docker compose run --rm -T --no-deps api python -m app.worker.cleanup` (xóa ảnh, mặt lạ hết hạn và selfie của job đăng ký bị treo).
 5. Backup Postgres hằng ngày, mã hoá và chép ra ngoài server; diễn tập khôi phục hằng tháng; đổi secret khi bị lộ: xem [docs/backup.md](docs/backup.md).
 

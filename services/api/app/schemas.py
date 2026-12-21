@@ -262,6 +262,8 @@ class EnrollmentStatus(BaseModel):
     enrolled: bool
     profiles: int
     last_job: EnrollmentJobOut | None
+    # Pending selfie jobs of other students ahead of the last job; null unless it is pending.
+    queue_ahead: int | None = None
 
 
 class MyAttendanceRow(BaseModel):

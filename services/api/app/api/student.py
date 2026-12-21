@@ -3,8 +3,9 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, File, Query, Request, UploadFile
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 
+from app.core import ratelimit
 from app.core.config import get_settings
 from app.core.deps import DB, StudentUser
 from app.core.errors import bad_request, conflict, forbidden, not_found
@@ -83,20 +84,33 @@ def revoke_consent(db: DB, user: StudentUser) -> None:
         c.revoked_at = datetime.now(UTC)
     db.execute(delete(FaceProfile).where(FaceProfile.student_id == st.id))
     # Selfies still waiting for the worker are deleted too; the job then fails.
+    _fail_pending_jobs(db, st.id, "Đã rút đồng ý")
+    audit(db, user.id, "revoke_consent", "student", st.id)
+    db.commit()
+
+
+def _fail_pending_jobs(
+    db: DB, student_id: int, message: str, *, before: datetime | None = None
+) -> None:
+    """Give up pending selfie jobs (all, or those created before `before`): their selfies are
+    deleted now and the worker skips them."""
+    q = select(EnrollmentJob).where(
+        EnrollmentJob.student_id == student_id, EnrollmentJob.status == "pending"
+    )
+    if before is not None:
+        q = q.where(EnrollmentJob.created_at < before)
     storage = get_storage()
-    for job in db.scalars(
-        select(EnrollmentJob).where(
-            EnrollmentJob.student_id == st.id, EnrollmentJob.status == "pending"
-        )
-    ):
+    for job in db.scalars(q):
         for key in job.storage_keys:
             storage.delete(key)
         job.storage_keys = []
         job.status = "failed"
-        job.message = "Đã rút đồng ý"
+        job.message = message
         job.finished_at = datetime.now(UTC)
-    audit(db, user.id, "revoke_consent", "student", st.id)
-    db.commit()
+
+
+def _stale_before() -> datetime:
+    return datetime.now(UTC) - timedelta(minutes=get_settings().enrollment_stale_minutes)
 
 
 @router.post("/face-enrollment", response_model=EnrollmentJobOut, status_code=202)
@@ -107,11 +121,25 @@ async def enroll_face(
     files: Annotated[list[UploadFile], File()],
 ) -> EnrollmentJob:
     """Queue the selfies for the worker; poll GET /face-enrollment for the result."""
-    rate_limit(request, "enroll", limit=10, window_seconds=3600)
     s = get_settings()
+    # Per student, so classmates on the same school Wi-Fi (one public IP) do not block each other.
+    ratelimit.check("enroll-ip", ratelimit.client_ip(request), s.rate_enroll_per_ip)
     st = _me(db, user)
     if _active_consent(db, st.id) is None:
         raise forbidden("Cần đồng ý xử lý dữ liệu khuôn mặt trước khi đăng ký")
+    # One job in the queue per student: sending again while waiting only makes the queue longer.
+    stale = _stale_before()
+    waiting = db.scalar(
+        select(EnrollmentJob.id).where(
+            EnrollmentJob.student_id == st.id,
+            EnrollmentJob.status == "pending",
+            EnrollmentJob.created_at >= stale,
+        )
+    )
+    if waiting is not None:
+        raise conflict("Ảnh bạn gửi trước đó đang được xử lý, vui lòng chờ kết quả")
+    ratelimit.check("enroll-user", str(user.id), s.rate_enroll_per_user)
+    _fail_pending_jobs(db, st.id, "Quá thời gian chờ xử lý, vui lòng gửi lại", before=stale)
     if not (s.enrollment_min_photos <= len(files) <= s.enrollment_max_photos):
         raise bad_request(f"Cần từ {s.enrollment_min_photos} đến {s.enrollment_max_photos} ảnh")
     images = [await read_image(f) for f in files]
@@ -148,10 +176,21 @@ def enrollment_status(db: DB, user: StudentUser) -> EnrollmentStatus:
         .where(EnrollmentJob.student_id == st.id)
         .order_by(EnrollmentJob.id.desc())
     )
+    ahead = None
+    if last is not None and last.status == "pending":
+        # Selfie jobs are taken oldest first: everyone's pending job sent before this one.
+        ahead = db.scalar(
+            select(func.count(EnrollmentJob.id)).where(
+                EnrollmentJob.status == "pending",
+                EnrollmentJob.id < last.id,
+                EnrollmentJob.created_at >= _stale_before(),
+            )
+        )
     return EnrollmentStatus(
         enrolled=count > 0,
         profiles=count,
         last_job=EnrollmentJobOut.model_validate(last) if last else None,
+        queue_ahead=ahead,
     )
 
 

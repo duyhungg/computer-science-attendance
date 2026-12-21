@@ -5,11 +5,13 @@ from typing import Any
 
 from app.core.config import get_settings
 
-# A student waiting on their selfies should not queue behind class photos: workers take
-# jobs from these queues in this order.
+# A student waiting on their selfies should not queue behind class photos, and nobody waits
+# on background work (re-matching unknown faces): workers take jobs from these queues in
+# this order.
 ENROLLMENT_QUEUE = "enrollment"
 DEFAULT_QUEUE = "attendance"
-QUEUES = (ENROLLMENT_QUEUE, DEFAULT_QUEUE)
+BACKGROUND_QUEUE = "background"
+QUEUES = (ENROLLMENT_QUEUE, DEFAULT_QUEUE, BACKGROUND_QUEUE)
 
 
 def enqueue(func: Callable[..., Any], *args: Any, queue: str = DEFAULT_QUEUE) -> None:

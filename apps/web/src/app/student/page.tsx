@@ -49,6 +49,8 @@ type EnrollStatus = {
   enrolled: boolean;
   profiles: number;
   last_job: { id: number; status: string; message: string | null } | null;
+  // Other students' selfie jobs ahead of last_job in the queue; null unless it is pending.
+  queue_ahead?: number | null;
 };
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -210,12 +212,21 @@ function StudentHome({ me }: { me: Me }) {
         setHistory(h);
         // Newest first from the API: keep the latest appeal of each session.
         setAppeals(new Map([...a].reverse().map((x) => [x.session_id, x])));
+        return e;
       }),
     [],
   );
 
   useEffect(() => {
-    load().catch((e: Error) => setError(e.message));
+    load()
+      .then((e) => {
+        // Selfies sent earlier (page closed or reloaded meanwhile) are still in the queue: wait here.
+        const job = e?.last_job;
+        if (job?.status === "pending") void act("enroll", () => waitForJob(job.id), "Đăng ký khuôn mặt thành công");
+      })
+      .catch((e: Error) => setError(e.message));
+    // Only on first load: `act` reloads afterwards, which must not start another wait.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [load]);
 
   async function act(kind: "consent" | "enroll" | "revoke", fn: () => Promise<unknown>, ok?: string) {
@@ -233,6 +244,25 @@ function StudentHome({ me }: { me: Me }) {
     }
   }
 
+  /** Waits for the worker to finish a selfie job, showing the place in the queue meanwhile. */
+  async function waitForJob(jobId: number) {
+    setProgress((p) => Math.max(p, 62));
+    const deadline = Date.now() + 10 * 60_000;
+    while (Date.now() < deadline) {
+      const st = await api<EnrollStatus>("/students/me/face-enrollment");
+      const job = st.last_job;
+      if (job?.id !== jobId) throw new Error("Đã có lượt gửi ảnh mới hơn, vui lòng tải lại trang");
+      if (job.status === "failed") throw new Error(job.message ?? "Ảnh không hợp lệ");
+      if (job.status !== "pending") return;
+      const ahead = st.queue_ahead ?? 0;
+      setStage(ahead > 0 ? `Đang xếp hàng, còn ${ahead} người phía trước…` : "Đang kiểm tra khuôn mặt…");
+      setProgress((p) => (ahead > 0 ? p : Math.min(95, p + 3)));
+      // Polling less often while queued keeps a whole class from hammering the API.
+      await sleep(ahead > 3 ? 3000 : 1000);
+    }
+    throw new Error("Ảnh vẫn đang chờ xử lý. Bạn có thể đóng trang, quay lại sau để xem kết quả.");
+  }
+
   async function enroll() {
     await act(
       "enroll",
@@ -246,19 +276,8 @@ function StudentHome({ me }: { me: Me }) {
         const job = await upload<{ id: number }>("/students/me/face-enrollment", fd, (p) =>
           setProgress(Math.round(5 + p * 55)),
         );
-        // The worker processes selfies in the background; wait up to ~2 minutes.
-        setStage("Đang kiểm tra khuôn mặt…");
-        for (let i = 0; i < 120; i++) {
-          await sleep(1000);
-          setProgress(Math.min(95, 62 + i * 3));
-          const st = await api<EnrollStatus>("/students/me/face-enrollment");
-          if (st.last_job?.id === job.id && st.last_job.status !== "pending") {
-            if (st.last_job.status === "failed") throw new Error(st.last_job.message ?? "Ảnh không hợp lệ");
-            setFiles([]);
-            return;
-          }
-        }
-        throw new Error("Hệ thống đang bận, bạn tải lại trang sau ít phút để xem kết quả.");
+        await waitForJob(job.id);
+        setFiles([]);
       },
       "Đăng ký khuôn mặt thành công",
     );

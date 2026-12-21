@@ -18,6 +18,7 @@ x-api-env: &api-env
   FACE_ENGINE: ${FACE_ENGINE:-insightface}
   INSIGHTFACE_DET_SIZE: ${INSIGHTFACE_DET_SIZE:-1280}
   INSIGHTFACE_SELFIE_DET_SIZE: ${INSIGHTFACE_SELFIE_DET_SIZE:-640}
+  ONNX_THREADS: ${ONNX_THREADS:-0}
   MATCH_THRESHOLD_HIGH: ${MATCH_THRESHOLD_HIGH:-0.55}
   MATCH_THRESHOLD_LOW: ${MATCH_THRESHOLD_LOW:-0.40}
   RETENTION_DAYS_AFTER_SEMESTER: ${RETENTION_DAYS_AFTER_SEMESTER:-30}
@@ -77,6 +78,10 @@ services:
     command: python -m app.worker.run
     # Without a worker no photo is ever processed: bring it back after a crash or reboot.
     restart: unless-stopped
+    # Each worker handles one job at a time; more workers = more selfies/photos at once.
+    # Each loads the face model (~0.5-1 GB RAM); pair with ONNX_THREADS, see .env.example.
+    deploy:
+      replicas: ${WORKER_REPLICAS:-1}
     environment: *api-env
     volumes: [models:/home/app/.insightface, photos:/srv/api/data]
     depends_on:

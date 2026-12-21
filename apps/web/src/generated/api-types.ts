@@ -1513,6 +1513,8 @@ export interface components {
             /** Profiles */
             profiles: number;
             last_job: components["schemas"]["EnrollmentJobOut"] | null;
+            /** Queue Ahead */
+            queue_ahead?: number | null;
         };
         /** GoogleCodeIn */
         GoogleCodeIn: {

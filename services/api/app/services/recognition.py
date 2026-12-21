@@ -26,6 +26,7 @@ from app.models import (
     SessionPhoto,
     SuggestionStatus,
 )
+from app.queue import BACKGROUND_QUEUE, enqueue
 from app.storage import Storage, get_storage
 from face_ai import (
     Decision,
@@ -279,7 +280,8 @@ def process_enrollment(job_id: int) -> None:
     finally:
         db.close()
     if not errors:
-        rematch_unknown_faces(student_id)
+        # Not part of the student's wait: run it after the selfies and class photos.
+        enqueue(rematch_unknown_faces, student_id, queue=BACKGROUND_QUEUE)
 
 
 def _has_consent(db: Session, student_id: int) -> bool:

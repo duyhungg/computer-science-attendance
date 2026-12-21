@@ -19,6 +19,9 @@ MODEL_NAME = os.environ.get("INSIGHTFACE_MODEL", "buffalo_l")
 DET_SIZE = int(os.environ.get("INSIGHTFACE_DET_SIZE", "1280"))
 # Selfies hold one large face: a small detector input finds it about 5x faster than DET_SIZE.
 SELFIE_DET_SIZE = int(os.environ.get("INSIGHTFACE_SELFIE_DET_SIZE", "640"))
+# CPU threads per model run; 0 = ONNX Runtime's default (every core). With several workers on
+# one machine, give each a share of the cores instead of letting them all fight for every core.
+ONNX_THREADS = int(os.environ.get("ONNX_THREADS", "0"))
 
 
 def model_version() -> str:
@@ -31,10 +34,19 @@ class InsightFaceEngine:
         from insightface.app import FaceAnalysis
 
         providers = os.environ.get("ONNX_PROVIDERS", "CPUExecutionProvider").split(",")
+        extra: dict[str, Any] = {}
+        if ONNX_THREADS > 0:
+            import onnxruntime
+
+            opts = onnxruntime.SessionOptions()
+            opts.intra_op_num_threads = ONNX_THREADS
+            opts.inter_op_num_threads = 1
+            extra["sess_options"] = opts
         self._app = FaceAnalysis(
             name=MODEL_NAME,
             allowed_modules=["detection", "recognition"],
             providers=providers,
+            **extra,
         )
         # A large det_size keeps small faces at the back of the classroom.
         self._app.prepare(ctx_id=0, det_size=(DET_SIZE, DET_SIZE))

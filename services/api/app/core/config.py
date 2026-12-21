@@ -70,6 +70,12 @@ class Settings(BaseSettings):
     rate_login_per_ip: str = "30/60"
     rate_login_per_account: str = "10/300"
     rate_upload_per_user: str = "120/600"
+    # Face enrollment: per student, plus a loose per-IP cap (a whole class shares the school
+    # Wi-Fi's public IP, so a tight per-IP limit would lock most of it out).
+    rate_enroll_per_user: str = "10/3600"
+    rate_enroll_per_ip: str = "300/3600"
+    # A selfie job still pending after this long is given up, so the student can send again.
+    enrollment_stale_minutes: int = 15
 
     @model_validator(mode="after")
     def _check_production(self) -> Self:
