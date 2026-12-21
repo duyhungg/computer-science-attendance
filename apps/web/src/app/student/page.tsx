@@ -307,24 +307,28 @@ function StudentHome({ me }: { me: Me }) {
         <StatTile label="Vắng" value={history ? (summary.absent ?? 0) : null} icon={XIcon} />
       </div>
 
-      <StudentTimetable
-        onAppeal={(m) =>
-          m.session_id &&
-          setAppealFor({
-            session_id: m.session_id,
-            class_id: m.class_id,
-            class_name: m.class_name,
-            started_at: m.start,
-            status: m.my_status ?? "absent",
-            check_in_at: m.check_in_at,
-          })
-        }
-      />
+      <div id="lich-hoc" className="scroll-mt-20">
+        <StudentTimetable
+          onAppeal={(m) =>
+            m.session_id &&
+            setAppealFor({
+              session_id: m.session_id,
+              class_id: m.class_id,
+              class_name: m.class_name,
+              started_at: m.start,
+              status: m.my_status ?? "absent",
+              check_in_at: m.check_in_at,
+            })
+          }
+        />
+      </div>
 
-      <JoinClassCard />
+      <div id="tham-gia-lop" className="scroll-mt-20">
+        <JoinClassCard />
+      </div>
 
       <div className="grid gap-4 lg:grid-cols-[1fr_1.2fr]">
-        <Card>
+        <Card id="khuon-mat" className="scroll-mt-20">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <ScanFaceIcon className="size-5 text-primary" /> Khuôn mặt của tôi
@@ -395,7 +399,7 @@ function StudentHome({ me }: { me: Me }) {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card id="lich-su" className="scroll-mt-20">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <HistoryIcon className="size-5 text-primary" /> Lịch sử điểm danh

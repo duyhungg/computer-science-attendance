@@ -9,6 +9,7 @@ import { CountUp } from "@/components/motion";
 import { STATUS_BADGE, STATUS_LABEL } from "@/lib/labels";
 import { cn } from "@/lib/utils";
 
+/** Page title as a ribbon on a rule (the school portal's style), then the description. */
 export function PageHeader({
   title,
   description,
@@ -20,14 +21,28 @@ export function PageHeader({
   actions?: ReactNode;
   eyebrow?: ReactNode;
 }) {
+  // One clip path for the title and the slate wedge behind it: a slanted right edge.
+  const slant = "[clip-path:polygon(0_0,calc(100%-20px)_0,100%_100%,0_100%)]";
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-      <div className="min-w-0 space-y-1">
-        {eyebrow && <div className="text-sm text-muted-foreground">{eyebrow}</div>}
-        <h1 className="truncate text-2xl font-semibold tracking-tight">{title}</h1>
-        {description && <p className="text-sm text-muted-foreground">{description}</p>}
+    <div className="space-y-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0 flex-1 border-b-[3px] border-[#c9d4de]">
+          {eyebrow && <div className="mb-1.5 text-sm font-medium text-muted-foreground">{eyebrow}</div>}
+          <div className="relative -mb-[3px] inline-flex max-w-full">
+            <span aria-hidden className={cn("absolute inset-y-0 -right-3 left-0 bg-[#5f7385]", slant)} />
+            <h1
+              className={cn(
+                "relative bg-primary py-2.5 pr-10 pl-4 text-lg leading-tight font-bold tracking-wide break-words text-white uppercase sm:pl-5 sm:text-[22px]",
+                slant,
+              )}
+            >
+              {title}
+            </h1>
+          </div>
+        </div>
+        {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
       </div>
-      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+      {description && <p className="text-sm text-muted-foreground">{description}</p>}
     </div>
   );
 }
