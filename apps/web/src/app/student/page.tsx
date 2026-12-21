@@ -4,20 +4,21 @@ import {
   CalendarCheckIcon,
   CameraIcon,
   CheckCircle2Icon,
-  ClockIcon,
   HistoryIcon,
+  ImageUpIcon,
   Loader2Icon,
   MessageSquareWarningIcon,
-  PercentIcon,
   ScanFaceIcon,
   ShieldCheckIcon,
   Trash2Icon,
+  UserRoundIcon,
   XIcon,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { EmptyState, ErrorAlert, PageHeader, StatTile, StatusBadge } from "@/components/app";
-import { CameraButton, showMirrored } from "@/components/CameraCapture";
+import { EmptyState, ErrorAlert, PageHeader, StatusBadge } from "@/components/app";
+import { showMirrored, useCameraCapture } from "@/components/CameraCapture";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { StatusBar } from "@/components/charts";
 import { JoinClassCard } from "@/components/join";
 import { StudentTimetable } from "@/components/StudentTimetable";
@@ -61,64 +62,86 @@ const POSES = ["Nhìn thẳng", "Hơi quay trái", "Hơi quay phải", "Hơi ng�
 function SelfiePicker({ files, setFiles }: { files: File[]; setFiles: (f: File[]) => void }) {
   const previews = useMemo(() => files.map((f) => URL.createObjectURL(f)), [files]);
   useEffect(() => () => previews.forEach((u) => URL.revokeObjectURL(u)), [previews]);
+  const add = (more: File[]) => setFiles([...files, ...more].slice(0, MAX_PHOTOS));
+  const camera = useCameraCapture({
+    facing: "user",
+    max: MAX_PHOTOS - files.length,
+    onCapture: add,
+    title: "Chụp ảnh khuôn mặt",
+    hint: `Chụp ${MIN_PHOTOS}–${MAX_PHOTOS} ảnh, mỗi ảnh một tư thế: ${POSES.join(", ").toLowerCase()}. Đủ sáng, không đeo khẩu trang hay kính râm.`,
+  });
+  const picker = useRef<HTMLInputElement>(null);
   return (
     <div className="space-y-2">
-    <CameraButton
-      facing="user"
-      max={MAX_PHOTOS - files.length}
-      onCapture={(shot) => setFiles([...files, ...shot].slice(0, MAX_PHOTOS))}
-      title="Chụp ảnh khuôn mặt"
-      hint={`Chụp ${MIN_PHOTOS}–${MAX_PHOTOS} ảnh, mỗi ảnh một tư thế: ${POSES.join(", ").toLowerCase()}. Đủ sáng, không đeo khẩu trang hay kính râm.`}
-      label={files.length ? "Chụp thêm bằng camera" : "Mở camera chụp selfie"}
-      className="w-full"
-    />
-    <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
-      {Array.from({ length: MAX_PHOTOS }, (_, i) => {
-        const url = previews[i];
-        return url ? (
-          <div key={i} className="group relative aspect-square overflow-hidden rounded-xl border">
-            {/* eslint-disable-next-line @next/next/no-img-element -- local preview */}
-            <img
-              src={url}
-              alt={`Ảnh ${i + 1}`}
-              className={cn("size-full object-cover", showMirrored(files[i]) && "-scale-x-100")}
-            />
+      <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
+        {Array.from({ length: MAX_PHOTOS }, (_, i) => {
+          const url = previews[i];
+          if (url) {
+            return (
+              <div key={i} className="group relative aspect-square overflow-hidden rounded-lg border">
+                {/* eslint-disable-next-line @next/next/no-img-element -- local preview */}
+                <img
+                  src={url}
+                  alt={`Ảnh ${i + 1}`}
+                  className={cn("size-full object-cover", showMirrored(files[i]) && "-scale-x-100")}
+                />
+                <button
+                  type="button"
+                  aria-label="Bỏ ảnh"
+                  onClick={() => setFiles(files.filter((_, j) => j !== i))}
+                  className="absolute top-1 right-1 grid size-6 place-items-center rounded-full bg-black/60 text-white"
+                >
+                  <XIcon className="size-3.5" />
+                </button>
+              </div>
+            );
+          }
+          const slot = (
             <button
               type="button"
-              aria-label="Bỏ ảnh"
-              onClick={() => setFiles(files.filter((_, j) => j !== i))}
-              className="absolute top-1 right-1 grid size-6 place-items-center rounded-full bg-black/60 text-white"
+              disabled={i > files.length}
+              className={cn(
+                "flex aspect-square w-full flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed p-1 text-center text-[10px] leading-tight sm:text-[11px] text-muted-foreground transition-colors hover:border-primary/50 hover:bg-accent/40 disabled:pointer-events-none disabled:opacity-40",
+                i === files.length && "border-primary/50 bg-accent/30 text-accent-foreground",
+              )}
             >
-              <XIcon className="size-3.5" />
+              <CameraIcon className="size-5" />
+              {POSES[i]}
+              {i >= MIN_PHOTOS && <span className="opacity-70">(tuỳ chọn)</span>}
             </button>
-          </div>
-        ) : (
-          <label
-            key={i}
-            className={cn(
-              "flex aspect-square cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed p-1 text-center text-[11px] text-muted-foreground transition-colors hover:border-primary/50 hover:bg-accent/40",
-              i === files.length && "border-primary/50 bg-accent/30 text-accent-foreground",
-              i > files.length && "pointer-events-none opacity-40",
-            )}
-          >
-            <CameraIcon className="size-5" />
-            {POSES[i]}
-            {i >= MIN_PHOTOS && <span className="opacity-70">(tuỳ chọn)</span>}
-            <input
-              type="file"
-              accept="image/*,.heic,.heif"
-              multiple
-              className="sr-only"
-              onChange={(e) => {
-                setFiles([...files, ...Array.from(e.target.files ?? [])].slice(0, MAX_PHOTOS));
-                e.target.value = "";
-              }}
-            />
-          </label>
-        );
-      })}
-    </div>
-    <p className="text-xs text-muted-foreground">Hoặc bấm vào ô trống để chọn ảnh có sẵn.</p>
+          );
+          return i === files.length ? (
+            <DropdownMenu key={i} modal={false}>
+              <DropdownMenuTrigger asChild>{slot}</DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-52">
+                <DropdownMenuItem onSelect={camera.start}>
+                  <CameraIcon /> Chụp ảnh bằng camera
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => picker.current?.click()}>
+                  <ImageUpIcon /> Tải ảnh có sẵn lên
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : (
+            <div key={i}>{slot}</div>
+          );
+        })}
+      </div>
+      <p className="text-xs text-muted-foreground">Bấm vào ô trống để chụp selfie hoặc tải ảnh có sẵn lên.</p>
+      <input
+        ref={picker}
+        type="file"
+        accept="image/*,.heic,.heif"
+        multiple
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden
+        onChange={(e) => {
+          add(Array.from(e.target.files ?? []));
+          e.target.value = "";
+        }}
+      />
+      {camera.element}
     </div>
   );
 }
@@ -184,6 +207,48 @@ function AppealNote({ appeal }: { appeal: AppealOut | undefined }) {
       </Badge>
       {appeal.response}
     </div>
+  );
+}
+
+function InfoRow({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="grid grid-cols-[7.5rem_1fr] items-center gap-3 px-4 py-2.5 text-sm sm:px-5">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="min-w-0 truncate font-medium">{children}</dd>
+    </div>
+  );
+}
+
+/** The portal's "Thông tin sinh viên" block: picture and name, then a label/value table. */
+function ProfileCard({ me, status }: { me: Me; status: EnrollStatus | null }) {
+  return (
+    <Card className="gap-0 py-0">
+      <div className="flex items-center gap-4 border-b px-4 py-4 sm:px-5 lg:flex-col lg:py-5 lg:text-center">
+        <span className="grid size-16 shrink-0 place-items-center rounded-full bg-[#c4c9cf] text-white ring-4 ring-muted lg:size-24">
+          <UserRoundIcon className="size-9 lg:size-14" />
+        </span>
+        <div className="min-w-0">
+          <p className="truncate text-base font-semibold">{me.full_name}</p>
+          <p className="text-sm text-muted-foreground">Sinh viên · {me.student_code}</p>
+        </div>
+      </div>
+      <dl className="divide-y">
+        <InfoRow label="Mã sinh viên">{me.student_code}</InfoRow>
+        <InfoRow label="Họ tên">{me.full_name}</InfoRow>
+        <InfoRow label="Email">
+          <span title={me.email}>{me.email}</span>
+        </InfoRow>
+        <InfoRow label="Khuôn mặt">
+          {status === null ? (
+            <span className="text-muted-foreground">…</span>
+          ) : status.enrolled ? (
+            <Badge variant="success">Đã đăng ký</Badge>
+          ) : (
+            <Badge variant="warning">Chưa đăng ký</Badge>
+          )}
+        </InfoRow>
+      </dl>
+    </Card>
   );
 }
 
@@ -293,41 +358,29 @@ function StudentHome({ me }: { me: Me }) {
 
   return (
     <>
-      <PageHeader
-        eyebrow={me.student_code}
-        title={`Xin chào, ${me.full_name.split(" ").at(-1)}`}
-        description="Đăng ký khuôn mặt một lần, sau đó giảng viên chỉ cần chụp ảnh lớp."
-      />
+      <PageHeader title="Thông tin sinh viên" />
       <ErrorAlert error={error} />
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatTile label="Chuyên cần" value={rate === null ? null : Math.round(rate * 100)} suffix="%" icon={PercentIcon} tone="primary" />
-        <StatTile label="Buổi đã học" value={history ? history.length : null} icon={CalendarCheckIcon} />
-        <StatTile label="Đi trễ" value={history ? (summary.late ?? 0) : null} icon={ClockIcon} />
-        <StatTile label="Vắng" value={history ? (summary.absent ?? 0) : null} icon={XIcon} />
+      <div className="grid items-start gap-4 lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[340px_minmax(0,1fr)]">
+        <ProfileCard me={me} status={status} />
+        <div id="lich-hoc" className="scroll-mt-20">
+          <StudentTimetable
+            onAppeal={(m) =>
+              m.session_id &&
+              setAppealFor({
+                session_id: m.session_id,
+                class_id: m.class_id,
+                class_name: m.class_name,
+                started_at: m.start,
+                status: m.my_status ?? "absent",
+                check_in_at: m.check_in_at,
+              })
+            }
+          />
+        </div>
       </div>
 
-      <div id="lich-hoc" className="scroll-mt-20">
-        <StudentTimetable
-          onAppeal={(m) =>
-            m.session_id &&
-            setAppealFor({
-              session_id: m.session_id,
-              class_id: m.class_id,
-              class_name: m.class_name,
-              started_at: m.start,
-              status: m.my_status ?? "absent",
-              check_in_at: m.check_in_at,
-            })
-          }
-        />
-      </div>
-
-      <div id="tham-gia-lop" className="scroll-mt-20">
-        <JoinClassCard />
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-[1fr_1.2fr]">
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
         <Card id="khuon-mat" className="scroll-mt-20">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -406,6 +459,19 @@ function StudentHome({ me }: { me: Me }) {
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
+            <dl className="grid grid-cols-4 divide-x rounded-lg bg-muted/60 py-2.5 text-center">
+              {[
+                ["Chuyên cần", rate === null ? "–" : `${Math.round(rate * 100)}%`],
+                ["Đã học", history ? history.length : "–"],
+                ["Đi trễ", history ? (summary.late ?? 0) : "–"],
+                ["Vắng", history ? (summary.absent ?? 0) : "–"],
+              ].map(([label, value], i) => (
+                <div key={label} className="px-1">
+                  <dt className="text-xs text-muted-foreground">{label}</dt>
+                  <dd className={cn("text-xl font-semibold tabular-nums", i === 0 && "text-primary")}>{value}</dd>
+                </div>
+              ))}
+            </dl>
             {history && history.length > 0 && <StatusBar counts={summary} />}
             {history?.length === 0 && (
               <EmptyState icon={CalendarCheckIcon} title="Chưa có buổi học nào" description="Kết quả sẽ hiện ở đây sau mỗi buổi." />
@@ -435,6 +501,10 @@ function StudentHome({ me }: { me: Me }) {
             {history === null && <Badge variant="secondary">Đang tải…</Badge>}
           </CardContent>
         </Card>
+      </div>
+
+      <div id="tham-gia-lop" className="scroll-mt-20">
+        <JoinClassCard />
       </div>
       <AppealDialog
         row={appealFor}

@@ -13,6 +13,7 @@ import {
   ScanFaceIcon,
   ShieldIcon,
   UserPlusIcon,
+  UserRoundIcon,
   XIcon,
   type LucideIcon,
 } from "lucide-react";
@@ -132,16 +133,15 @@ function SideNav({ me, onNavigate }: { me: Me; onNavigate?: () => void }) {
       </Link>
 
       <div className="flex items-center gap-3 border-y border-white/15 px-5 py-4">
-        <span className="grid size-11 shrink-0 place-items-center rounded-full bg-white/15 text-sm font-semibold ring-1 ring-white/25">
-          {initials(me.full_name)}
+        <span className="grid size-12 shrink-0 place-items-center rounded-full bg-[#c4c9cf] text-white ring-2 ring-white/30">
+          <UserRoundIcon className="size-7" />
         </span>
         <div className="min-w-0 flex-1 text-center leading-snug">
           <p className="truncate text-sm font-medium">{me.full_name}</p>
-          <p className="truncate text-[13px] text-white/75">
+          <p className="truncate text-[13px] text-white/80">
             {ROLE_LABEL[me.role] ?? me.role}
             {me.student_code ? ` - ${me.student_code}` : ""}
           </p>
-          <p className="truncate text-xs text-white/55">{me.email}</p>
         </div>
       </div>
 
@@ -321,7 +321,7 @@ export function Shell({
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1240px] px-3 py-4 pb-24 sm:px-6 sm:py-5 lg:px-8">
+      <main className="max-w-[1680px] px-3 py-4 pb-24 sm:px-5 sm:py-5 lg:px-6">
         <Reveal key={pathname} className="space-y-5">
           {children(me)}
         </Reveal>

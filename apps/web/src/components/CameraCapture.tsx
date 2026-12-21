@@ -32,39 +32,18 @@ function cameraError(err: unknown): string {
   return "Không mở được camera.";
 }
 
+type CameraOptions = { facing: Facing; max: number; onCapture: (files: File[]) => void; title: string; hint?: string };
+
 /**
- * "Open camera" button. With a live camera it opens a viewfinder that can take several shots
- * in a row; otherwise (old browser, HTTP) it falls back to the phone's own camera app.
+ * Opens the camera from any control: with a live camera a viewfinder that can take several
+ * shots in a row, otherwise (old browser, HTTP) the phone's own camera app. Render `element`.
  */
-export function CameraButton({
-  facing,
-  max,
-  onCapture,
-  disabled,
-  title,
-  hint,
-  label = "Mở camera",
-  variant = "default",
-  className,
-}: {
-  facing: Facing;
-  max: number;
-  onCapture: (files: File[]) => void;
-  disabled?: boolean;
-  title: string;
-  hint?: string;
-  label?: string;
-  variant?: "default" | "outline";
-  className?: string;
-}) {
+export function useCameraCapture({ facing, max, onCapture, title, hint }: CameraOptions) {
   const [open, setOpen] = useState(false);
   const native = useRef<HTMLInputElement>(null);
-  const start = () => (liveCameraSupported() ? setOpen(true) : native.current?.click());
-  return (
+  const start = useCallback(() => (liveCameraSupported() ? setOpen(true) : native.current?.click()), []);
+  const element = (
     <>
-      <Button type="button" variant={variant} disabled={disabled || max <= 0} onClick={start} className={className}>
-        <CameraIcon /> {label}
-      </Button>
       <input
         ref={native}
         type="file"
@@ -95,6 +74,31 @@ export function CameraButton({
           }}
         />
       )}
+    </>
+  );
+  return { start, element };
+}
+
+/** "Open camera" button: see useCameraCapture. */
+export function CameraButton({
+  disabled,
+  label = "Mở camera",
+  variant = "default",
+  className,
+  ...options
+}: CameraOptions & {
+  disabled?: boolean;
+  label?: string;
+  variant?: "default" | "outline";
+  className?: string;
+}) {
+  const camera = useCameraCapture(options);
+  return (
+    <>
+      <Button type="button" variant={variant} disabled={disabled || options.max <= 0} onClick={camera.start} className={className}>
+        <CameraIcon /> {label}
+      </Button>
+      {camera.element}
     </>
   );
 }
@@ -199,7 +203,7 @@ function CameraDialog({
             <div className="grid min-h-60 place-items-center p-6 text-center text-sm text-white/90">
               <div className="space-y-3">
                 <p>{error}</p>
-                <Button type="button" variant="outline" onClick={onFallback}>
+                <Button type="button" variant="outline" className="text-foreground" onClick={onFallback}>
                   <ImagePlusIcon /> Dùng camera của máy
                 </Button>
               </div>

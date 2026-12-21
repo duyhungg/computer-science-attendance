@@ -105,7 +105,7 @@ export function StudentTimetable({ onAppeal }: { onAppeal: (m: MyMeeting) => voi
         </div>
         <CardDescription>Lịch của tất cả các lớp bạn đang học và kết quả điểm danh từng buổi. Giờ Việt Nam.</CardDescription>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-3">
         <ErrorAlert error={error} />
         {items === null && !error && <Skeleton className="h-40" />}
         {items?.length === 0 && (
@@ -116,7 +116,7 @@ export function StudentTimetable({ onAppeal }: { onAppeal: (m: MyMeeting) => voi
           />
         )}
         {weekStart === thisWeek && next && (
-          <div className="rounded-xl border border-primary/30 bg-accent/40 px-4 py-3 text-sm">
+          <div className="border-l-4 border-primary bg-accent/40 px-3 py-2 text-sm">
             <div className="text-xs font-medium tracking-wide text-primary uppercase">
               {new Date(next.start).getTime() <= now ? "Đang học" : "Buổi tiếp theo"}
             </div>
@@ -134,16 +134,16 @@ export function StudentTimetable({ onAppeal }: { onAppeal: (m: MyMeeting) => voi
           </p>
         )}
         {days.map(([day, list]) => (
-          <section key={day} className="space-y-1">
-            <h3 className={cn("text-sm font-semibold", day === today && "text-primary")}>
+          <section key={day}>
+            <h3 className={cn("border-b pb-1 text-sm font-semibold", day === today && "text-primary")}>
               {formatDay(day)}
               {day === today && <span className="ml-2 text-xs font-normal">Hôm nay</span>}
             </h3>
-            <ul className="divide-y rounded-lg border">
+            <ul className="divide-y">
               {list.map((m) => (
                 <li
                   key={`${m.class_id}-${m.schedule_id ?? "s"}-${m.occurrence_date ?? m.session_id}`}
-                  className={cn("flex flex-wrap items-start gap-x-3 gap-y-1.5 px-3 py-2.5 text-sm", m.clash && "bg-rose-50/60")}
+                  className={cn("flex flex-wrap items-start gap-x-3 gap-y-1.5 py-2.5 text-sm", m.clash && "bg-rose-50/60")}
                 >
                   <div className="w-24 shrink-0 tabular-nums">
                     <span className={cn("font-medium", m.cancelled && "text-muted-foreground line-through")}>{timeRange(m)}</span>
