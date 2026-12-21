@@ -20,10 +20,13 @@ export function MissingFaceAlert({ students }: { students: RosterEntry[] }) {
       <AlertTitle>{students.length} sinh viên chưa đăng ký khuôn mặt</AlertTitle>
       <AlertDescription className="space-y-2">
         <p>Những sinh viên này sẽ cần điểm danh tay cho đến khi đăng ký.</p>
-        <ul className={open ? "grid max-h-72 gap-x-6 gap-y-1 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-3" : "grid gap-x-6 gap-y-1 sm:grid-cols-2 lg:grid-cols-3"}>
+        <ul className={open ? "flex max-h-60 flex-wrap gap-1.5 overflow-y-auto pr-1" : "flex flex-wrap gap-1.5"}>
           {shown.map((s) => (
-            <li key={s.id} className="flex min-w-0 gap-2">
-              <span className="shrink-0 font-mono text-xs leading-5 tabular-nums">{s.student_code}</span>
+            <li
+              key={s.id}
+              className="flex max-w-full min-w-0 items-center gap-1.5 rounded-md border border-amber-200 bg-white/70 px-2 py-0.5"
+            >
+              <span className="shrink-0 font-mono text-xs tabular-nums">{s.student_code}</span>
               <span className="truncate text-foreground" title={s.full_name}>
                 {s.full_name}
               </span>

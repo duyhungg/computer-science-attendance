@@ -218,7 +218,7 @@ function ClassDetail({ classId, initialTab }: { classId: string; initialTab: str
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="overview" className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
+        <TabsContent value="overview" className="grid content-start items-start gap-4 lg:grid-cols-[1.6fr_1fr]">
           <Card>
             <CardHeader>
               <CardTitle>Chuyên cần theo buổi</CardTitle>
@@ -231,7 +231,7 @@ function ClassDetail({ classId, initialTab }: { classId: string; initialTab: str
               )}
             </CardContent>
           </Card>
-          <div className="grid gap-4">
+          <div className="grid content-start gap-4">
             <Card>
               <CardHeader>
                 <CardTitle>Tổng cả học kỳ</CardTitle>

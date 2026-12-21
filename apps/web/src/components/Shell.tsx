@@ -321,8 +321,8 @@ export function Shell({
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1240px] px-3 py-5 pb-24 sm:px-6 sm:py-7 lg:px-8">
-        <Reveal key={pathname} className="space-y-6">
+      <main className="mx-auto max-w-[1240px] px-3 py-4 pb-24 sm:px-6 sm:py-5 lg:px-8">
+        <Reveal key={pathname} className="space-y-5">
           {children(me)}
         </Reveal>
       </main>

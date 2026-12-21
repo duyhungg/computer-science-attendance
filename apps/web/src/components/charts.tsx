@@ -147,9 +147,9 @@ export function StatusBar({ counts, className }: { counts: StatusCounts | Record
             />
           ))}
       </div>
-      <ul className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-sm sm:grid-cols-5">
+      <ul className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-sm sm:flex sm:flex-wrap sm:gap-x-5">
         {STATUS_ORDER.map((k) => (
-          <li key={k} className="flex items-center gap-2">
+          <li key={k} className="flex items-center gap-2 whitespace-nowrap">
             <span className="size-2.5 shrink-0 rounded-[3px]" style={{ background: STATUS_FILL[k] }} />
             <span className="text-muted-foreground">{STATUS_LABEL[k]}</span>
             <span className="ml-auto font-medium tabular-nums sm:ml-0">{c[k] ?? 0}</span>

@@ -85,7 +85,7 @@ export function StatTile({
   return (
     <Card
       className={cn(
-        "gap-2 px-4 py-4",
+        "gap-1.5 px-4 py-3 sm:py-3.5",
         tone === "primary" && "border-transparent bg-primary text-primary-foreground",
       )}
     >
@@ -98,12 +98,14 @@ export function StatTile({
         {label}
         {Icon && <Icon className="size-4" />}
       </div>
-      <div className="text-2xl font-semibold tracking-tight">
-        {value === null ? "–" : <CountUp value={value} suffix={suffix} decimals={decimals} />}
+      <div className="flex flex-wrap items-baseline gap-x-2">
+        <span className="text-2xl font-semibold tracking-tight">
+          {value === null ? "–" : <CountUp value={value} suffix={suffix} decimals={decimals} />}
+        </span>
+        {hint && (
+          <span className={cn("text-xs", tone === "primary" ? "text-white/80" : "text-muted-foreground")}>{hint}</span>
+        )}
       </div>
-      {hint && (
-        <div className={cn("text-xs", tone === "primary" ? "text-white/80" : "text-muted-foreground")}>{hint}</div>
-      )}
     </Card>
   );
 }
