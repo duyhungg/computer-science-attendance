@@ -57,10 +57,14 @@ export default function LoginPage() {
   );
 
   const [googleClientId, setGoogleClientId] = useState<string | null>(null);
+  const [googleCodeFlow, setGoogleCodeFlow] = useState(false);
   const [signup, setSignup] = useState<GoogleSignup | null>(null);
   useEffect(() => {
     authProviders()
-      .then((p) => setGoogleClientId(p.google_client_id ?? null))
+      .then((p) => {
+        setGoogleClientId(p.google_client_id ?? null);
+        setGoogleCodeFlow(!!p.google_code_flow);
+      })
       .catch(() => setGoogleClientId(null));
   }, []);
 
@@ -132,7 +136,15 @@ export default function LoginPage() {
 
               {googleClientId && (
                 <div className="space-y-5">
-                  <GoogleButton clientId={googleClientId} onCredential={onGoogle} />
+                  <GoogleButton
+                    clientId={googleClientId}
+                    codeFlow={googleCodeFlow}
+                    onCredential={onGoogle}
+                    onError={(message) => {
+                      setError(message);
+                      shake();
+                    }}
+                  />
                   <div className="flex items-center gap-3 text-xs text-muted-foreground">
                     <span className="h-px flex-1 bg-border" />
                     Hoặc đăng nhập bằng mật khẩu

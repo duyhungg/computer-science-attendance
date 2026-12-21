@@ -183,9 +183,28 @@ export function csvCell(v: string): string {
 }
 
 /** Public: which sign-in methods are enabled. */
-export async function authProviders(): Promise<{ google_client_id?: string | null }> {
+export type AuthProviders = { google_client_id?: string | null; google_code_flow?: boolean };
+
+export async function authProviders(): Promise<AuthProviders> {
   const r = await fetch(`${BASE}/auth/providers`);
-  return r.ok ? ((await r.json()) as { google_client_id?: string | null }) : {};
+  return r.ok ? ((await r.json()) as AuthProviders) : {};
+}
+
+/** The app's own Google button: trade the popup's authorization code for a verified ID token. */
+export async function exchangeGoogleCode(code: string, redirectUri: string): Promise<string> {
+  const r = await fetch(`${BASE}/auth/google/code`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code, redirect_uri: redirectUri }),
+  });
+  let body: unknown = null;
+  try {
+    body = await r.json();
+  } catch {
+    /* not json */
+  }
+  if (!r.ok) throw new ApiError(r.status, errorMessage(body, r.status));
+  return (body as { credential: string }).credential;
 }
 
 /** A Google account with no account yet: ask for the student code, then call signupWithGoogle. */

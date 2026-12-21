@@ -56,7 +56,102 @@ def bearer(r) -> dict[str, str]:  # type: ignore[no-untyped-def]
 
 def test_providers_exposes_only_the_public_client_id(client: TestClient) -> None:
     body = client.get(f"{API}/auth/providers").json()
-    assert body == {"google_client_id": "test-client.apps.googleusercontent.com"}
+    assert body == {
+        "google_client_id": "test-client.apps.googleusercontent.com",
+        "google_code_flow": False,
+    }
+
+
+# --- The app's own Google button: authorization code -> verified ID token -----------------
+
+CODE = "4/0-test-code"
+CALLBACK = "https://diemdanh.example.edu.vn/google-callback"
+
+
+@pytest.fixture
+def code_flow(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, str]]:
+    """Code flow on; Google's token endpoint replaced. Returns the requests it received."""
+    sent: list[dict[str, str]] = []
+
+    def post_token(data: dict[str, str]) -> dict[str, object]:
+        sent.append(data)
+        if data["code"] != CODE:
+            raise InvalidGoogleToken("invalid_grant")
+        return {"id_token": CRED + "tok-personal", "access_token": "unused"}
+
+    monkeypatch.setattr(get_settings(), "google_client_secret", "test-secret")
+    monkeypatch.setattr(google_auth, "_post_token", post_token)
+    return sent
+
+
+def test_code_flow_off_without_a_client_secret(client: TestClient) -> None:
+    r = client.post(f"{API}/auth/google/code", json={"code": CODE, "redirect_uri": CALLBACK})
+    assert r.status_code == 404
+
+
+def test_code_flow_exchanges_and_verifies_then_signs_in(
+    client: TestClient, code_flow: list[dict[str, str]]
+) -> None:
+    assert client.get(f"{API}/auth/providers").json()["google_code_flow"] is True
+    r = client.post(f"{API}/auth/google/code", json={"code": CODE, "redirect_uri": CALLBACK})
+    assert r.status_code == 200, r.text
+    credential = r.json()["credential"]
+    assert credential == CRED + "tok-personal"
+    # the callback page as redirect URI, and the secret only ever goes to Google
+    assert code_flow == [
+        {
+            "code": CODE,
+            "client_id": "test-client.apps.googleusercontent.com",
+            "client_secret": "test-secret",
+            "redirect_uri": CALLBACK,
+            "grant_type": "authorization_code",
+        }
+    ]
+    assert "test-secret" not in r.text
+    # the credential then works like one from Google's own button (new Gmail -> sign-up hint)
+    r = client.post(f"{API}/auth/google", json={"credential": credential})
+    assert r.status_code == 200 and r.json()["signup"]["email"] == "someone@gmail.com"
+
+
+def test_code_flow_rejects_a_bad_code(client: TestClient, code_flow: list[dict[str, str]]) -> None:
+    r = client.post(
+        f"{API}/auth/google/code", json={"code": "4/0-wrong-code", "redirect_uri": CALLBACK}
+    )
+    assert r.status_code == 401
+
+
+@pytest.mark.parametrize(
+    "uri",
+    [
+        "http://diemdanh.example.edu.vn/google-callback",  # plain http off localhost
+        "https://diemdanh.example.edu.vn/elsewhere",
+        "https://diemdanh.example.edu.vn/google-callback?next=/x",
+        "https://user@diemdanh.example.edu.vn/google-callback",
+        "javascript:alert(1)//google-callback",
+    ],
+)
+def test_code_flow_rejects_other_redirect_uris(
+    client: TestClient, code_flow: list[dict[str, str]], uri: str
+) -> None:
+    r = client.post(f"{API}/auth/google/code", json={"code": CODE, "redirect_uri": uri})
+    assert r.status_code == 401
+    assert code_flow == []  # never sent to Google
+
+
+def test_code_flow_allows_http_on_localhost(
+    client: TestClient, code_flow: list[dict[str, str]]
+) -> None:
+    uri = "http://localhost:3000/google-callback"
+    r = client.post(f"{API}/auth/google/code", json={"code": CODE, "redirect_uri": uri})
+    assert r.status_code == 200 and code_flow[0]["redirect_uri"] == uri
+
+
+def test_code_flow_rejects_an_id_token_that_does_not_verify(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, code_flow: list[dict[str, str]]
+) -> None:
+    monkeypatch.setattr(google_auth, "_post_token", lambda _d: {"id_token": CRED + "forged"})
+    r = client.post(f"{API}/auth/google/code", json={"code": CODE, "redirect_uri": CALLBACK})
+    assert r.status_code == 401
 
 
 def test_lecturer_signs_in_by_matching_email_and_gets_linked(client, admin_headers) -> None:
@@ -186,7 +281,9 @@ def test_google_sign_in_retires_a_generated_password(client, admin_headers) -> N
 
 def test_disabled_when_no_client_id(client, monkeypatch) -> None:
     monkeypatch.setattr(get_settings(), "google_client_id", "")
-    assert client.get(f"{API}/auth/providers").json() == {"google_client_id": None}
+    monkeypatch.setattr(get_settings(), "google_client_secret", "secret-without-a-client")
+    body = client.get(f"{API}/auth/providers").json()
+    assert body == {"google_client_id": None, "google_code_flow": False}
 
 
 def test_verify_token_rejects_bad_tokens(monkeypatch) -> None:

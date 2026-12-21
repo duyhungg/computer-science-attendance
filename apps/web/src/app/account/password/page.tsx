@@ -18,11 +18,15 @@ import type { Me } from "@/lib/types";
 function GoogleLink({ me }: { me: Me }) {
   const router = useRouter();
   const [clientId, setClientId] = useState<string | null>(null);
+  const [codeFlow, setCodeFlow] = useState(false);
   const [linked, setLinked] = useState(me.google_linked);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     authProviders()
-      .then((p) => setClientId(p.google_client_id ?? null))
+      .then((p) => {
+        setClientId(p.google_client_id ?? null);
+        setCodeFlow(!!p.google_code_flow);
+      })
       .catch(() => setClientId(null));
   }, []);
 
@@ -58,7 +62,13 @@ function GoogleLink({ me }: { me: Me }) {
             <CheckCircle2Icon className="size-4" /> Đã liên kết
           </p>
         ) : (
-          <GoogleButton clientId={clientId} onCredential={onCredential} text="continue_with" />
+          <GoogleButton
+            clientId={clientId}
+            codeFlow={codeFlow}
+            onCredential={onCredential}
+            onError={setError}
+            text="continue_with"
+          />
         )}
         <ErrorAlert error={error} />
       </CardContent>

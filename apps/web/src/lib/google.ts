@@ -1,7 +1,8 @@
 "use client";
 
-/* Google Identity Services ("Sign in with Google"), loaded from Google on demand.
-   Only the typed subset this app uses is declared. */
+/* Google Identity Services ("Sign in with Google"), loaded from Google on demand, for Google's
+   own button. Only the typed subset this app uses is declared. The app's own button does not
+   need it: see GoogleButton (OAuth popup to /google-callback). */
 
 type CredentialResponse = { credential: string };
 
@@ -28,24 +29,26 @@ type GoogleAccountsId = {
   disableAutoSelect(): void;
 };
 
+type GoogleAccounts = { id: GoogleAccountsId };
+
 declare global {
   interface Window {
-    google?: { accounts: { id: GoogleAccountsId } };
+    google?: { accounts: GoogleAccounts };
   }
 }
 
 const SRC = "https://accounts.google.com/gsi/client";
-let loading: Promise<GoogleAccountsId> | null = null;
+let loading: Promise<GoogleAccounts> | null = null;
 
-export function loadGoogleIdentity(): Promise<GoogleAccountsId> {
-  if (window.google?.accounts?.id) return Promise.resolve(window.google.accounts.id);
+export function loadGoogleAccounts(): Promise<GoogleAccounts> {
+  if (window.google?.accounts?.id) return Promise.resolve(window.google.accounts);
   loading ??= new Promise((resolve, reject) => {
     const script = document.createElement("script");
     script.src = SRC;
     script.async = true;
     script.defer = true;
     script.onload = () =>
-      window.google?.accounts?.id ? resolve(window.google.accounts.id) : reject(new Error("GIS missing"));
+      window.google?.accounts?.id ? resolve(window.google.accounts) : reject(new Error("GIS missing"));
     script.onerror = () => {
       loading = null;
       reject(new Error("Không tải được Google"));
@@ -53,4 +56,8 @@ export function loadGoogleIdentity(): Promise<GoogleAccountsId> {
     document.head.appendChild(script);
   });
   return loading;
+}
+
+export async function loadGoogleIdentity(): Promise<GoogleAccountsId> {
+  return (await loadGoogleAccounts()).id;
 }

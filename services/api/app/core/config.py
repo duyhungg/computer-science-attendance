@@ -50,6 +50,10 @@ class Settings(BaseSettings):
     student_email_domain: str = "students.local"
     # Sign in with Google. Empty client id = feature off (the button is hidden).
     google_client_id: str = ""
+    # Secret of the same OAuth client. Set = the login page shows the app's own Google button
+    # (authorization-code popup) instead of Google's, which personalises itself with the
+    # browser's Google account. Empty = Google's button. Never logged or sent to the browser.
+    google_client_secret: str = ""
     # Google Workspace domains of the school, comma separated (e.g. "st.truong.edu.vn"):
     # <student_code>@<domain> signs in as that student without linking first.
     google_student_domains: str = ""

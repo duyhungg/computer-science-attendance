@@ -14,7 +14,9 @@ from app.models import Student, User
 from app.schemas import (
     AuthProvidersOut,
     ChangePasswordIn,
+    GoogleCodeIn,
     GoogleCredentialIn,
+    GoogleCredentialOut,
     GoogleSignInOut,
     GoogleSignupHint,
     GoogleSignupIn,
@@ -57,12 +59,30 @@ def login(
 @router.get("/providers", response_model=AuthProvidersOut)
 def providers() -> AuthProvidersOut:
     """Which sign-in methods the login page should show (the Google client id is public)."""
-    return AuthProvidersOut(google_client_id=get_settings().google_client_id or None)
+    return AuthProvidersOut(
+        google_client_id=get_settings().google_client_id or None,
+        google_code_flow=google_auth.code_flow_enabled(),
+    )
 
 
 def _google_identity(credential: str) -> google_auth.GoogleIdentity:
     try:
         return google_auth.verify_token(credential)
+    except google_auth.InvalidGoogleToken as exc:
+        raise HTTPException(
+            status.HTTP_401_UNAUTHORIZED, "Đăng nhập Google không hợp lệ, vui lòng thử lại"
+        ) from exc
+
+
+@router.post("/google/code", response_model=GoogleCredentialOut)
+def google_code(body: GoogleCodeIn, request: Request) -> GoogleCredentialOut:
+    """Exchange the code from the app's own Google button for a verified ID token."""
+    ratelimit.check("login-ip", ratelimit.client_ip(request), get_settings().rate_login_per_ip)
+    if not google_auth.code_flow_enabled():
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Đăng nhập Google chưa được cấu hình")
+    try:
+        credential = google_auth.exchange_code(body.code, body.redirect_uri)
+        return GoogleCredentialOut(credential=credential)
     except google_auth.InvalidGoogleToken as exc:
         raise HTTPException(
             status.HTTP_401_UNAUTHORIZED, "Đăng nhập Google không hợp lệ, vui lòng thử lại"

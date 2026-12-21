@@ -68,6 +68,48 @@
     }
    }
   },
+  "/api/v1/auth/google/code": {
+   "post": {
+    "tags": [
+     "auth"
+    ],
+    "summary": "Google Code",
+    "description": "Exchange the code from the app's own Google button for a verified ID token.",
+    "operationId": "google_code_api_v1_auth_google_code_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/GoogleCodeIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/GoogleCredentialOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/auth/google": {
    "post": {
     "tags": [
@@ -4055,6 +4097,11 @@
        }
       ],
       "title": "Google Client Id"
+     },
+     "google_code_flow": {
+      "type": "boolean",
+      "title": "Google Code Flow",
+      "default": false
      }
     },
     "type": "object",
@@ -4559,6 +4606,28 @@
     ],
     "title": "EnrollmentStatus"
    },
+   "GoogleCodeIn": {
+    "properties": {
+     "code": {
+      "type": "string",
+      "maxLength": 2048,
+      "minLength": 10,
+      "title": "Code"
+     },
+     "redirect_uri": {
+      "type": "string",
+      "maxLength": 512,
+      "minLength": 10,
+      "title": "Redirect Uri"
+     }
+    },
+    "type": "object",
+    "required": [
+     "code",
+     "redirect_uri"
+    ],
+    "title": "GoogleCodeIn"
+   },
    "GoogleCredentialIn": {
     "properties": {
      "credential": {
@@ -4573,6 +4642,20 @@
      "credential"
     ],
     "title": "GoogleCredentialIn"
+   },
+   "GoogleCredentialOut": {
+    "properties": {
+     "credential": {
+      "type": "string",
+      "title": "Credential"
+     }
+    },
+    "type": "object",
+    "required": [
+     "credential"
+    ],
+    "title": "GoogleCredentialOut",
+    "description": "A verified Google ID token, to pass on as `credential`."
    },
    "GoogleSignInOut": {
     "properties": {

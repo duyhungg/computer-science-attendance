@@ -39,6 +39,18 @@ class GoogleCredentialIn(BaseModel):
     credential: str = Field(min_length=20, max_length=4096)
 
 
+class GoogleCodeIn(BaseModel):
+    # Authorization code from the app's own Google button, and the callback page it went to.
+    code: str = Field(min_length=10, max_length=2048)
+    redirect_uri: str = Field(min_length=10, max_length=512)
+
+
+class GoogleCredentialOut(BaseModel):
+    """A verified Google ID token, to pass on as `credential`."""
+
+    credential: str
+
+
 class GoogleSignupHint(BaseModel):
     """No account matches this Google account yet: ask for the student code (ADR 0005)."""
 
@@ -62,6 +74,8 @@ class GoogleSignupIn(GoogleCredentialIn):
 
 class AuthProvidersOut(BaseModel):
     google_client_id: str | None = None
+    # True: use the app's Google button (code flow, POST /auth/google/code) instead of Google's.
+    google_code_flow: bool = False
 
 
 class ChangePasswordIn(BaseModel):

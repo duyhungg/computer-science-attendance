@@ -41,6 +41,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/google/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Google Code
+         * @description Exchange the code from the app's own Google button for a verified ID token.
+         */
+        post: operations["google_code_api_v1_auth_google_code_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/google": {
         parameters: {
             query?: never;
@@ -1293,6 +1313,11 @@ export interface components {
         AuthProvidersOut: {
             /** Google Client Id */
             google_client_id?: string | null;
+            /**
+             * Google Code Flow
+             * @default false
+             */
+            google_code_flow: boolean;
         };
         /** Body_enroll_face_api_v1_students_me_face_enrollment_post */
         Body_enroll_face_api_v1_students_me_face_enrollment_post: {
@@ -1489,8 +1514,23 @@ export interface components {
             profiles: number;
             last_job: components["schemas"]["EnrollmentJobOut"] | null;
         };
+        /** GoogleCodeIn */
+        GoogleCodeIn: {
+            /** Code */
+            code: string;
+            /** Redirect Uri */
+            redirect_uri: string;
+        };
         /** GoogleCredentialIn */
         GoogleCredentialIn: {
+            /** Credential */
+            credential: string;
+        };
+        /**
+         * GoogleCredentialOut
+         * @description A verified Google ID token, to pass on as `credential`.
+         */
+        GoogleCredentialOut: {
             /** Credential */
             credential: string;
         };
@@ -2215,6 +2255,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuthProvidersOut"];
+                };
+            };
+        };
+    };
+    google_code_api_v1_auth_google_code_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoogleCodeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleCredentialOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

@@ -60,6 +60,84 @@ def verify_token(credential: str) -> GoogleIdentity:
     )
 
 
+_TOKEN_URL = "https://oauth2.googleapis.com/token"
+
+
+def _post_token(data: dict[str, str]) -> dict[str, object]:
+    """POST to Google's token endpoint. Separate so tests can replace the network call."""
+    import requests  # installed with google-auth[requests]
+
+    try:
+        r = requests.post(_TOKEN_URL, data=data, timeout=10)
+    except requests.RequestException as exc:
+        raise InvalidGoogleToken("token endpoint unreachable") from exc
+    if r.status_code != 200:
+        # Google's error body names the problem (invalid_grant...); it holds no secret.
+        raise InvalidGoogleToken(f"token endpoint returned {r.status_code}")
+    body = r.json()
+    return body if isinstance(body, dict) else {}
+
+
+def code_flow_enabled() -> bool:
+    s = get_settings()
+    return bool(s.google_client_id and s.google_client_secret)
+
+
+CALLBACK_PATH = "/google-callback"
+
+
+def valid_redirect_uri(uri: str) -> bool:
+    """The web app's callback page: https (or http on localhost), path /google-callback.
+
+    Google also refuses a redirect URI that is not registered on the OAuth client or that
+    differs from the one the code was issued for; this check only keeps junk away from it.
+    """
+    from urllib.parse import urlsplit
+
+    try:
+        parts = urlsplit(uri)
+    except ValueError:
+        return False
+    local = parts.hostname in {"localhost", "127.0.0.1"}
+    return (
+        (parts.scheme == "https" or (parts.scheme == "http" and local))
+        and bool(parts.hostname)
+        and parts.path == CALLBACK_PATH
+        and not parts.query
+        and not parts.fragment
+        and parts.username is None
+    )
+
+
+def exchange_code(code: str, redirect_uri: str) -> str:
+    """Trade the authorization code from the app's own Google button for an ID token.
+
+    The button opens Google's account chooser in a popup that returns to the web app's
+    /google-callback page; `redirect_uri` must be that same URL. The ID token is verified here,
+    then returned so the existing sign-in, sign-up and link calls take it as the `credential`,
+    exactly like a token from Google's own button.
+    """
+    s = get_settings()
+    if not code_flow_enabled():
+        raise InvalidGoogleToken("Google code flow is not configured")
+    if not valid_redirect_uri(redirect_uri):
+        raise InvalidGoogleToken("bad redirect_uri")
+    body = _post_token(
+        {
+            "code": code,
+            "client_id": s.google_client_id,
+            "client_secret": s.google_client_secret,
+            "redirect_uri": redirect_uri,
+            "grant_type": "authorization_code",
+        }
+    )
+    token = body.get("id_token")
+    if not isinstance(token, str) or not token:
+        raise InvalidGoogleToken("no id_token in the response")
+    verify_token(token)
+    return token
+
+
 def school_code(ident: GoogleIdentity) -> str | None:
     """<student_code>@<school domain>, only for a real Workspace account of that domain."""
     local, _, domain = ident.email.partition("@")
