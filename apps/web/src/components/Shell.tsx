@@ -290,7 +290,9 @@ export function Shell({
             <span className="hidden text-[19px] md:inline lg:text-[22px]">{SCHOOL}</span>
             <span className="text-[15px] md:hidden">HCMUTE · Điểm danh</span>
           </p>
-          <DropdownMenu>
+          {/* Not modal: a modal menu locks the page scroll (the header shifts by the scrollbar's
+              width) and blocks the pointer everywhere else, so the side menu stops reacting. */}
+          <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
               <Button
                 variant="ghost"

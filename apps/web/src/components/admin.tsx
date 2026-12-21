@@ -254,7 +254,7 @@ export function UsersTab({ meId }: { meId: number }) {
                       </div>
                     </TableCell>
                     <TableCell>
-                      <DropdownMenu>
+                      <DropdownMenu modal={false}>
                         <DropdownMenuTrigger asChild>
                           <Button size="icon" variant="ghost" className="size-8" aria-label={`Thao tác với ${u.full_name}`}>
                             <MoreHorizontalIcon />
