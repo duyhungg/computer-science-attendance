@@ -1,10 +1,10 @@
 "use client";
 
 import { Loader2Icon } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { exchangeGoogleCode } from "@/lib/api";
 import { loadGoogleIdentity } from "@/lib/google";
+import { startGoogleSignIn } from "@/lib/googleRedirect";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -13,16 +13,11 @@ type Props = {
   onCredential: (credential: string) => void;
   /** The app's own button (server has a client secret) instead of Google's. */
   codeFlow?: boolean;
-  /** Errors of the app's own button (code exchange); Google's button shows its own. */
+  /** Errors of the app's own button come back to /login via lib/googleRedirect. */
   onError?: (message: string) => void;
   text?: "signin_with" | "continue_with";
   className?: string;
 };
-
-/** postMessage type from the /google-callback page to the page that opened the popup. */
-export const GOOGLE_MESSAGE = "attendance-google-code";
-
-type CallbackMessage = { type: string; code: string | null; state: string | null; error: string | null };
 
 export function GoogleButton({ codeFlow, ...props }: Props) {
   return codeFlow ? <OwnGoogleButton {...props} /> : <OfficialGoogleButton {...props} />;
@@ -52,99 +47,32 @@ function GoogleG({ className }: { className?: string }) {
 }
 
 /**
- * The app's own button: always "Google", never personalised with the browser's account.
- * It opens Google's account chooser (prompt=select_account, consent only the first time) in a
- * popup that returns to /google-callback with an authorization code; the API trades the code
- * (with the client secret) for a verified ID token, which goes on like one from Google's button.
+ * The app's own button: never personalised with the browser's account. It takes the whole page
+ * to Google's account chooser and back to /google-callback (see lib/googleRedirect).
  */
-function OwnGoogleButton({ clientId, onCredential, onError, text = "signin_with", className }: Omit<Props, "codeFlow">) {
-  const handlers = useRef({ onCredential, onError });
-  const pending = useRef<{ state: string; popup: Window; timer: number } | null>(null);
+function OwnGoogleButton({ clientId, text = "signin_with", className }: Omit<Props, "codeFlow">) {
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    handlers.current = { onCredential, onError };
-  }, [onCredential, onError]);
-
-  const stop = useCallback(() => {
-    if (pending.current) window.clearInterval(pending.current.timer);
-    pending.current = null;
+    // Back button from Google: the browser may restore this page as it was, still "busy".
+    const onShow = (e: PageTransitionEvent) => e.persisted && setBusy(false);
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
   }, []);
-
-  useEffect(() => {
-    const onMessage = (e: MessageEvent<CallbackMessage>) => {
-      const p = pending.current;
-      // Only our own callback page, answering the request this button made.
-      if (e.origin !== window.location.origin || e.data?.type !== GOOGLE_MESSAGE || !p) return;
-      if (e.data.state !== p.state) return;
-      stop();
-      if (!e.data.code) {
-        setBusy(false); // closed the chooser or refused
-        if (e.data.error && e.data.error !== "access_denied") handlers.current.onError?.("Đăng nhập Google thất bại");
-        return;
-      }
-      exchangeGoogleCode(e.data.code, callbackUrl())
-        .then((credential) => handlers.current.onCredential(credential))
-        .catch((err: unknown) =>
-          handlers.current.onError?.(err instanceof Error ? err.message : "Đăng nhập Google thất bại"),
-        )
-        .finally(() => setBusy(false));
-    };
-    window.addEventListener("message", onMessage);
-    return () => {
-      window.removeEventListener("message", onMessage);
-      stop();
-    };
-  }, [stop]);
-
-  function open() {
-    const state = crypto.randomUUID();
-    const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
-    url.search = new URLSearchParams({
-      client_id: clientId,
-      redirect_uri: callbackUrl(),
-      response_type: "code",
-      scope: "openid email profile",
-      prompt: "select_account",
-      access_type: "online",
-      state,
-    }).toString();
-    const w = 500;
-    const h = 640;
-    const left = window.screenX + Math.max(0, (window.outerWidth - w) / 2);
-    const top = window.screenY + Math.max(0, (window.outerHeight - h) / 2);
-    const popup = window.open(url, "google-sign-in", `popup,width=${w},height=${h},left=${left},top=${top}`);
-    if (!popup) {
-      handlers.current.onError?.("Trình duyệt đã chặn cửa sổ đăng nhập Google. Hãy cho phép popup rồi thử lại.");
-      return;
-    }
-    stop();
-    // The popup closed without an answer (user closed it): stop waiting.
-    const timer = window.setInterval(() => {
-      if (popup.closed && pending.current?.popup === popup) {
-        stop();
-        setBusy(false);
-      }
-    }, 500);
-    pending.current = { state, popup, timer };
-    setBusy(true);
-  }
-
   return (
     <Button
       type="button"
       variant="outline"
       disabled={busy}
-      onClick={open}
+      onClick={() => {
+        setBusy(true);
+        startGoogleSignIn(clientId);
+      }}
       className={cn("h-12 w-full rounded-xl bg-card text-[15px] font-semibold text-foreground", className)}
     >
       {busy ? <Loader2Icon className="animate-spin" /> : <GoogleG className="size-5" />}
-      {busy ? "Đang chờ Google…" : text === "continue_with" ? "Tiếp tục với Google" : "Đăng nhập với Google"}
+      {busy ? "Đang chuyển sang Google…" : text === "continue_with" ? "Tiếp tục với Google" : "Đăng nhập với Google"}
     </Button>
   );
-}
-
-function callbackUrl(): string {
-  return `${window.location.origin}/google-callback`;
 }
 
 /** Google's own button (no client secret on the server). Google personalises it itself. */

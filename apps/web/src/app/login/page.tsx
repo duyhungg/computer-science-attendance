@@ -13,6 +13,7 @@ import { GoogleSignupDialog } from "@/components/GoogleSignupDialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import { type GoogleSignup, authProviders, hardNavigate, loginWithGoogle } from "@/lib/api";
+import { takeGoogleResult } from "@/lib/googleRedirect";
 
 gsap.registerPlugin(useGSAP);
 
@@ -56,6 +57,10 @@ export default function LoginPage() {
       .then((p) => {
         setGoogleClientId(p.google_client_id ?? null);
         setGoogleCodeFlow(!!p.google_code_flow);
+        // Back from Google (/google-callback): a new account to sign up, or what went wrong.
+        const back = takeGoogleResult();
+        if (back?.signup) setSignup(back.signup);
+        if (back?.error) setError(back.error);
       })
       .catch(() => setGoogleClientId(null));
   }, []);
