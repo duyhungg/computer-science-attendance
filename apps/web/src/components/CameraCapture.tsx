@@ -19,7 +19,7 @@ export function showMirrored(file: File): boolean {
 }
 
 /** Live camera needs getUserMedia and a secure context (HTTPS or localhost). */
-function liveCameraSupported(): boolean {
+export function liveCameraSupported(): boolean {
   return typeof window !== "undefined" && window.isSecureContext && !!navigator.mediaDevices?.getUserMedia;
 }
 

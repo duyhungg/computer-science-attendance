@@ -93,7 +93,7 @@ function ClassDetail({ classId, initialTab }: { classId: string; initialTab: str
       // scheduled start, ADR 0004); otherwise the session is ad hoc.
       const due = (await api<Occurrence[]>(`/classes/${classId}/occurrences`)).find((o) => o.can_open);
       const s = due ? await startMeeting(due) : await api<SessionOut>(`/classes/${classId}/sessions`, { method: "POST", body: "{}" });
-      router.push(`/lecturer/sessions/${s.id}`);
+      router.push(`/lecturer/sessions/${s.id}?camera=1`);
     } catch (e) {
       toast.error((e as Error).message);
       setOpening(false);

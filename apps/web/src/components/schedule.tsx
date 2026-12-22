@@ -2,6 +2,7 @@
 
 import {
   CalendarClockIcon,
+  CameraIcon,
   CalendarOffIcon,
   CalendarSyncIcon,
   ChevronLeftIcon,
@@ -105,8 +106,8 @@ export function TodaySchedule() {
   async function start(o: Occurrence) {
     setBusy(`${o.schedule_id}-${o.occurrence_date}`);
     try {
-      const s = await startMeeting(o);
-      router.push(`/lecturer/sessions/${s.id}`);
+      const s = o.session_id ? null : await startMeeting(o);
+      router.push(`/lecturer/sessions/${o.session_id ?? s?.id}?camera=1`);
     } catch (e) {
       toast.error((e as Error).message);
       setBusy(null);
@@ -114,14 +115,46 @@ export function TodaySchedule() {
     }
   }
 
+  // The meeting to take attendance in now: in its start window, or started and not closed yet.
+  const due = items.find(
+    (o) =>
+      !o.cancelled &&
+      (o.session_id ? o.session_status !== "closed" && new Date(o.end).getTime() >= now : o.can_open),
+  );
+  const dueKey = due && `${due.schedule_id}-${due.occurrence_date}`;
+
   return (
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <CalendarClockIcon className="size-5 text-primary" /> Lịch dạy hôm nay
         </CardTitle>
-        <CardDescription>Bắt đầu buổi theo lịch để giờ tính trễ lấy đúng giờ vào học.</CardDescription>
+        <CardDescription>Đến giờ dạy, bấm “Điểm danh ngay” để mở buổi và chụp ảnh lớp luôn.</CardDescription>
       </CardHeader>
+      {due && (
+        <div className="mx-4 flex flex-col gap-3 rounded-lg bg-primary p-4 text-primary-foreground sm:mx-5 sm:flex-row sm:items-center">
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-semibold tracking-wide text-amber-300 uppercase">
+              {due.session_id ? "Đang điểm danh" : "Đến giờ dạy"}
+            </p>
+            <p className="mt-0.5 truncate text-lg font-semibold">{due.class_name}</p>
+            <p className="text-sm text-white/80 tabular-nums">
+              {timeRange(due)}
+              {due.room && ` · Phòng ${due.room}`} · {due.course_code}
+            </p>
+          </div>
+          <Button
+            size="lg"
+            variant="outline"
+            className="h-12 border-transparent bg-white text-base text-primary hover:bg-white/90 hover:text-primary sm:w-auto"
+            disabled={busy !== null}
+            onClick={() => void start(due)}
+          >
+            {busy === dueKey ? <Loader2Icon className="animate-spin" /> : <CameraIcon />}
+            {due.session_id ? "Chụp lượt tiếp" : "Điểm danh ngay"}
+          </Button>
+        </div>
+      )}
       <CardContent className="divide-y">
         {items.map((o) => {
           const key = `${o.schedule_id}-${o.occurrence_date}`;

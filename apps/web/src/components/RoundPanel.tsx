@@ -1,10 +1,10 @@
 "use client";
 
-import { CheckCheckIcon, CheckIcon, ImageUpIcon, Loader2Icon, SearchIcon, SparklesIcon } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { CameraIcon, CheckCheckIcon, CheckIcon, ImageUpIcon, Loader2Icon, SearchIcon, SparklesIcon } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ErrorAlert } from "@/components/app";
-import { CameraButton } from "@/components/CameraCapture";
+import { liveCameraSupported, useCameraCapture } from "@/components/CameraCapture";
 import { PhotoWithBoxes } from "@/components/PhotoWithBoxes";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -21,10 +21,13 @@ export function RoundPanel({
   round,
   sessionClosed,
   onConfirmed,
+  autoCamera = false,
 }: {
   round: RoundOut;
   sessionClosed: boolean;
   onConfirmed: () => void;
+  /** Open the camera as soon as the round can take photos (one-tap start from the timetable). */
+  autoCamera?: boolean;
 }) {
   const [result, setResult] = useState<RoundResult | null>(null);
   const [checked, setChecked] = useState<Set<number>>(new Set());
@@ -78,6 +81,23 @@ export function RoundPanel({
     }
   }
 
+  const camera = useCameraCapture({
+    facing: "environment",
+    max: 10,
+    onCapture: (files) => void upload(files),
+    title: `Chụp ảnh lớp · Lượt ${round.round_no}`,
+    hint: "Đứng ở đầu lớp, chụp mỗi ảnh một khu vực. Chụp xong bấm Xong để tải lên.",
+  });
+  const canUpload = !!result && result.round.status !== "confirmed" && !sessionClosed;
+  const startCamera = camera.start;
+  const autoStarted = useRef(false);
+  useEffect(() => {
+    // Only the live viewfinder opens without a tap; the phone's camera app needs one.
+    if (!autoCamera || !canUpload || autoStarted.current || !liveCameraSupported()) return;
+    autoStarted.current = true;
+    startCamera();
+  }, [autoCamera, canUpload, startCamera]);
+
   async function confirm() {
     setBusy(true);
     setError(null);
@@ -106,7 +126,6 @@ export function RoundPanel({
   }
   const status = result.round.status;
   const editable = status === "review" && !sessionClosed;
-  const canUpload = status !== "confirmed" && !sessionClosed;
   const review = new Set(result.needs_review_ids);
   const proposed = new Set(result.proposed_present_ids);
   const prev = new Set(result.previously_seen_ids);
@@ -138,16 +157,10 @@ export function RoundPanel({
 
       {canUpload && (
         <div className="space-y-2">
-        <CameraButton
-          facing="environment"
-          max={10}
-          disabled={!!uploading}
-          onCapture={(files) => void upload(files)}
-          title={`Chụp ảnh lớp · Lượt ${result.round.round_no}`}
-          hint="Đứng ở đầu lớp, chụp mỗi ảnh một khu vực. Chụp xong bấm Xong để tải lên."
-          label="Mở camera chụp ảnh lớp"
-          className="h-12 w-full text-base"
-        />
+        <Button type="button" disabled={!!uploading} onClick={camera.start} className="h-12 w-full text-base">
+          <CameraIcon /> Mở camera chụp ảnh lớp
+        </Button>
+        {camera.element}
         <label
           onDragOver={(e) => {
             e.preventDefault();

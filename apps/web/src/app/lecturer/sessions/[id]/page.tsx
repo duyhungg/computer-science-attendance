@@ -2,8 +2,8 @@
 
 import { ArrowLeftIcon, LockIcon, PlusIcon, SearchIcon, SparklesIcon, UserCheckIcon } from "lucide-react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ErrorAlert, PageHeader, StatusBadge } from "@/components/app";
 import { StatusBar } from "@/components/charts";
@@ -40,6 +40,12 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [closeOpen, setCloseOpen] = useState(false);
+  // ?camera=1 (from "Điểm danh ngay"): go straight to the camera, on a new round if needed.
+  const [cameraRound, setCameraRound] = useState<number | null>(null);
+  const wantsCamera = useSearchParams().get("camera") === "1";
+  const router = useRouter();
+  const pathname = usePathname();
+  const cameraHandled = useRef(false);
 
   const load = useCallback(
     () =>
@@ -53,14 +59,36 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
           setRows(a);
           setSuggestions(g);
           setActive((cur) => cur ?? s.rounds?.at(-1)?.id ?? null);
+          return s;
         })
         .catch((e: Error) => setError(e.message)),
     [sessionId],
   );
 
   useEffect(() => {
-    load();
-  }, [load]);
+    void load().then((s) => {
+      if (!s || !wantsCamera || cameraHandled.current) return;
+      cameraHandled.current = true;
+      // Drop the flag so a reload does not reopen the camera.
+      router.replace(pathname, { scroll: false });
+      if (s.status === "closed") return;
+      const last = s.rounds?.at(-1);
+      if (last && last.status !== "confirmed") {
+        setActive(last.id);
+        setCameraRound(last.id);
+        return;
+      }
+      // No round yet, or the last one is confirmed: these photos start the next round.
+      return api<{ id: number }>(`/sessions/${sessionId}/rounds`, { method: "POST" })
+        .then(async (r) => {
+          setActive(r.id);
+          setCameraRound(r.id);
+          await load();
+        })
+        .catch((e: Error) => toast.error(e.message));
+    });
+  }, [load, wantsCamera, router, pathname, sessionId]);
+
 
   async function run(fn: () => Promise<unknown>, ok?: string) {
     setError(null);
@@ -126,6 +154,7 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
                   void run(async () => {
                     const r = await api<{ id: number }>(`/sessions/${sessionId}/rounds`, { method: "POST" });
                     setActive(r.id);
+                    setCameraRound(r.id);
                   }, "Đã mở lượt điểm danh mới")
                 }
               >
@@ -207,7 +236,13 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
             )}
           </div>
           {activeRound && (
-            <RoundPanel key={activeRound.id} round={activeRound} sessionClosed={closed} onConfirmed={() => void load()} />
+            <RoundPanel
+              key={activeRound.id}
+              round={activeRound}
+              sessionClosed={closed}
+              onConfirmed={() => void load()}
+              autoCamera={cameraRound === activeRound.id}
+            />
           )}
         </CardContent>
       </Card>
