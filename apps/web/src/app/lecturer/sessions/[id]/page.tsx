@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeftIcon, LockIcon, PlusIcon, SearchIcon, SparklesIcon, UserCheckIcon } from "lucide-react";
+import { ArrowLeftIcon, CameraIcon, ChevronDownIcon, LockIcon, SearchIcon, SparklesIcon, UserCheckIcon } from "lucide-react";
 import Link from "next/link";
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
@@ -26,7 +26,9 @@ import {
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ShootOrUpload } from "@/components/ShootOrUpload";
 import { api } from "@/lib/api";
+import { newRound, roundToShoot, uploadWithToast } from "@/lib/classPhotos";
 import { STATUS_LABEL, STATUS_ORDER, formatClock, formatTime } from "@/lib/labels";
 import type { AttendanceRow, SessionOut, SuggestionOut } from "@/lib/types";
 import { SessionAppeals } from "@/components/appeals";
@@ -72,17 +74,11 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
       // Drop the flag so a reload does not reopen the camera.
       router.replace(pathname, { scroll: false });
       if (s.status === "closed") return;
-      const last = s.rounds?.at(-1);
-      if (last && last.status !== "confirmed") {
-        setActive(last.id);
-        setCameraRound(last.id);
-        return;
-      }
-      // No round yet, or the last one is confirmed: these photos start the next round.
-      return api<{ id: number }>(`/sessions/${sessionId}/rounds`, { method: "POST" })
-        .then(async (r) => {
-          setActive(r.id);
-          setCameraRound(r.id);
+      // The last round while it is not confirmed, else a new one.
+      return roundToShoot(s)
+        .then(async (id) => {
+          setActive(id);
+          setCameraRound(id);
           await load();
         })
         .catch((e: Error) => toast.error(e.message));
@@ -148,18 +144,28 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
             </Badge>
           ) : (
             <>
-              <Button
-                variant="outline"
-                onClick={() =>
+              <ShootOrUpload
+                onCamera={() =>
                   void run(async () => {
-                    const r = await api<{ id: number }>(`/sessions/${sessionId}/rounds`, { method: "POST" });
+                    const r = await newRound(sessionId);
                     setActive(r.id);
                     setCameraRound(r.id);
-                  }, "Đã mở lượt điểm danh mới")
+                  })
+                }
+                onFiles={(files) =>
+                  void run(async () => {
+                    const r = await newRound(sessionId);
+                    // The round panel opens once its photos are in, so it starts polling them.
+                    await uploadWithToast(r.id, files, toast);
+                    setActive(r.id);
+                  })
                 }
               >
-                <PlusIcon /> Lượt mới
-              </Button>
+                <Button variant="outline">
+                  <CameraIcon /> {rounds.length ? "Điểm danh lại" : "Điểm danh"}
+                  <ChevronDownIcon className="opacity-70" />
+                </Button>
+              </ShootOrUpload>
               <Dialog open={closeOpen} onOpenChange={setCloseOpen}>
                 <DialogTrigger asChild>
                   <Button variant="destructive">
@@ -232,7 +238,7 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
               </button>
             ))}
             {rounds.length === 0 && (
-              <p className="text-sm text-muted-foreground">Bấm “Lượt mới” để bắt đầu chụp ảnh điểm danh.</p>
+              <p className="text-sm text-muted-foreground">Bấm “Điểm danh” để chụp hoặc tải ảnh lớp lên.</p>
             )}
           </div>
           {activeRound && (

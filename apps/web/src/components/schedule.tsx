@@ -5,6 +5,7 @@ import {
   CameraIcon,
   CalendarOffIcon,
   CalendarSyncIcon,
+  ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   ClockIcon,
@@ -37,7 +38,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ShootOrUpload } from "@/components/ShootOrUpload";
 import { api } from "@/lib/api";
+import { roundToShoot, uploadWithToast } from "@/lib/classPhotos";
 import {
   STATUS_LABEL,
   STATUS_ORDER,
@@ -103,11 +106,15 @@ export function TodaySchedule() {
   if (items === null) return <Skeleton className="h-28" />;
   if (items.length === 0) return null;
 
-  async function start(o: Occurrence) {
+  /** Opens the meeting's session if needed, then the camera, or uploads the chosen photos. */
+  async function start(o: Occurrence, files?: File[]) {
     setBusy(`${o.schedule_id}-${o.occurrence_date}`);
     try {
-      const s = o.session_id ? null : await startMeeting(o);
-      router.push(`/lecturer/sessions/${o.session_id ?? s?.id}?camera=1`);
+      const id = o.session_id ?? (await startMeeting(o)).id;
+      if (!files) return router.push(`/lecturer/sessions/${id}?camera=1`);
+      const round = await roundToShoot(await api<SessionOut>(`/sessions/${id}`));
+      await uploadWithToast(round, files, toast);
+      router.push(`/lecturer/sessions/${id}`);
     } catch (e) {
       toast.error((e as Error).message);
       setBusy(null);
@@ -129,7 +136,7 @@ export function TodaySchedule() {
         <CardTitle className="flex items-center gap-2">
           <CalendarClockIcon className="size-5 text-primary" /> Lịch dạy hôm nay
         </CardTitle>
-        <CardDescription>Đến giờ dạy, bấm “Điểm danh ngay” để mở buổi và chụp ảnh lớp luôn.</CardDescription>
+        <CardDescription>Đến giờ dạy, bấm “Điểm danh ngay” để mở buổi rồi chụp hoặc tải ảnh lớp lên.</CardDescription>
       </CardHeader>
       {due && (
         <div className="mx-4 flex flex-col gap-3 rounded-lg bg-primary p-4 text-primary-foreground sm:mx-5 sm:flex-row sm:items-center">
@@ -143,16 +150,18 @@ export function TodaySchedule() {
               {due.room && ` · Phòng ${due.room}`} · {due.course_code}
             </p>
           </div>
-          <Button
-            size="lg"
-            variant="outline"
-            className="h-12 border-transparent bg-white text-base text-primary hover:bg-white/90 hover:text-primary sm:w-auto"
-            disabled={busy !== null}
-            onClick={() => void start(due)}
-          >
-            {busy === dueKey ? <Loader2Icon className="animate-spin" /> : <CameraIcon />}
-            {due.session_id ? "Chụp lượt tiếp" : "Điểm danh ngay"}
-          </Button>
+          <ShootOrUpload onCamera={() => void start(due)} onFiles={(files) => void start(due, files)}>
+            <Button
+              size="lg"
+              variant="outline"
+              className="h-12 border-transparent bg-white text-base text-primary hover:bg-white/90 hover:text-primary sm:w-auto"
+              disabled={busy !== null}
+            >
+              {busy === dueKey ? <Loader2Icon className="animate-spin" /> : <CameraIcon />}
+              {due.session_id ? "Điểm danh lại" : "Điểm danh ngay"}
+              <ChevronDownIcon className="opacity-70" />
+            </Button>
+          </ShootOrUpload>
         </div>
       )}
       <CardContent className="divide-y">

@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
+import { isImage, uploadClassPhotos } from "@/lib/classPhotos";
 import { DECISION_LABEL, DECISION_STROKE, ROUND_STATUS_LABEL, formatClock } from "@/lib/labels";
 import type { RoundOut, RoundResult } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -61,17 +62,12 @@ export function RoundPanel({
   }, [polling, load]);
 
   async function upload(files: FileList | File[] | null) {
-    const list = Array.from(files ?? []).filter((f) => f.type.startsWith("image/") || /\.(heic|heif)$/i.test(f.name));
+    const list = Array.from(files ?? []).filter(isImage);
     if (!list.length) return;
     setError(null);
     setUploading({ done: 0, total: list.length });
     try {
-      for (const [i, f] of list.entries()) {
-        const fd = new FormData();
-        fd.append("file", f);
-        await api(`/rounds/${round.id}/photos`, { method: "POST", body: fd });
-        setUploading({ done: i + 1, total: list.length });
-      }
+      await uploadClassPhotos(round.id, list, (done, total) => setUploading({ done, total }));
       toast.success(`Đã tải ${list.length} ảnh, đang nhận diện…`);
       await load();
     } catch (e) {
