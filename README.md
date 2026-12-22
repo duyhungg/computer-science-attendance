@@ -23,6 +23,14 @@ docker compose exec api python -m app.cli create-admin ban@gmail.com "Quản tr�
 # dữ liệu demo (lớp + sinh viên mẫu): docker compose exec api python -m app.seed_demo
 ```
 
+Xoá sạch dữ liệu (lớp, sinh viên, giảng viên, buổi học, ảnh, khuôn mặt...), chỉ giữ tài khoản admin. Không hoàn tác được: sao lưu trước.
+
+```bash
+bash infra/backup.sh
+docker compose exec api python -m app.cli reset-data         # chỉ in số lượng sẽ xoá
+docker compose exec api python -m app.cli reset-data --yes   # xoá thật
+```
+
 Đăng nhập **chỉ bằng Google** (ADR 0006): admin thêm giảng viên bằng email Google của họ; sinh viên dùng email trường hoặc tự đăng ký bằng Gmail (ADR 0005).
 
 Mở http://localhost. Lần đầu xử lý ảnh, worker tải model `buffalo_l` (~280 MB) vào volume `models`.
