@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
+import { SCHOOL_NAME } from "@/components/Brand";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
 
@@ -10,7 +11,7 @@ const font = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Điểm danh khuôn mặt | HCMUTE",
+  title: SCHOOL_NAME,
   description: "Điểm danh lớp học bằng ảnh",
 };
 

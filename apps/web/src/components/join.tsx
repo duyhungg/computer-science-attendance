@@ -208,9 +208,6 @@ export function JoinClassCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <UsersIcon className="size-5 text-primary" /> Tham gia lớp
-        </CardTitle>
         <CardDescription>Tìm lớp đang nhận thành viên và gửi yêu cầu; bạn vào lớp sau khi giảng viên duyệt.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">

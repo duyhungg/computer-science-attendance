@@ -2,9 +2,8 @@
 
 import { ArrowRightIcon, BookOpenIcon, CalendarCheckIcon, PencilLineIcon, PercentIcon, PlusIcon, UsersIcon } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { EmptyState, ErrorAlert, PageHeader, StatTile } from "@/components/app";
-import { Reveal } from "@/components/motion";
 import { PendingAppeals } from "@/components/appeals";
 import { TodaySchedule } from "@/components/schedule";
 import { Shell } from "@/components/Shell";
@@ -73,6 +72,13 @@ function ClassCard({ row }: { row: Row }) {
 function Dashboard({ me }: { me: Me }) {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Today's schedule and the pending appeals only show when there are some. Wait for both and
+  // show the page once, instead of letting each push the rest down when it arrives.
+  const [scheduleReady, setScheduleReady] = useState(false);
+  const [appealsReady, setAppealsReady] = useState(false);
+  const onSchedule = useCallback(() => setScheduleReady(true), []);
+  const onAppeals = useCallback(() => setAppealsReady(true), []);
+  const ready = scheduleReady && appealsReady && (rows !== null || error !== null);
 
   useEffect(() => {
     api<ClassOut[]>("/classes")
@@ -123,57 +129,58 @@ function Dashboard({ me }: { me: Me }) {
         }
       />
       <ErrorAlert error={error} />
-      <TodaySchedule />
-      <PendingAppeals />
-
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatTile label="Lớp đang dạy" value={rows ? rows.length : null} icon={BookOpenIcon} tone="primary" />
-        <StatTile label="Sinh viên" value={totals?.students ?? null} icon={UsersIcon} />
-        <StatTile label="Buổi đã chốt" value={totals?.sessions ?? null} icon={CalendarCheckIcon} />
-        <StatTile
-          label="Chuyên cần trung bình"
-          value={totals?.rate ?? null}
-          suffix="%"
-          icon={PercentIcon}
-          hint="Có mặt, trễ, có phép hoặc về sớm"
-        />
-      </div>
-
-      {rows === null && !error && (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {[0, 1, 2].map((i) => (
-            <Skeleton key={i} className="h-48" />
-          ))}
+      {!ready && (
+        <div className="space-y-5">
+          <Skeleton className="h-24" />
+          <Skeleton className="h-64" />
         </div>
       )}
-      {rows?.length === 0 && (
-        <EmptyState
-          icon={BookOpenIcon}
-          title="Chưa có lớp nào"
-          description="Tải file danh sách lớp xuất từ phòng đào tạo, hoặc tạo lớp và nhập sinh viên thủ công."
-          action={
-            <div className="flex flex-wrap justify-center gap-2">
-              <Button asChild>
-                <Link href="/lecturer/import">
-                  <PlusIcon /> Tạo lớp từ Excel
-                </Link>
-              </Button>
-              <Button asChild variant="outline">
-                <Link href="/lecturer/classes/new">
-                  <PencilLineIcon /> Tạo lớp thủ công
-                </Link>
-              </Button>
-            </div>
-          }
-        />
-      )}
-      {rows && rows.length > 0 && (
-        <Reveal className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" deps={[rows.length]}>
-          {rows.map((r) => (
-            <ClassCard key={r.cls.id} row={r} />
-          ))}
-        </Reveal>
-      )}
+      <div className={ready ? "space-y-5" : "hidden"}>
+        <TodaySchedule onReady={onSchedule} />
+        <PendingAppeals onReady={onAppeals} />
+
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <StatTile label="Lớp đang dạy" value={rows ? rows.length : null} icon={BookOpenIcon} tone="primary" />
+          <StatTile label="Sinh viên" value={totals?.students ?? null} icon={UsersIcon} />
+          <StatTile label="Buổi đã chốt" value={totals?.sessions ?? null} icon={CalendarCheckIcon} />
+          <StatTile
+            label="Chuyên cần trung bình"
+            value={totals?.rate ?? null}
+            suffix="%"
+            icon={PercentIcon}
+            hint="Có mặt, trễ, có phép hoặc về sớm"
+          />
+        </div>
+
+        {rows?.length === 0 && (
+          <EmptyState
+            icon={BookOpenIcon}
+            title="Chưa có lớp nào"
+            description="Tải file danh sách lớp xuất từ phòng đào tạo, hoặc tạo lớp và nhập sinh viên thủ công."
+            action={
+              <div className="flex flex-wrap justify-center gap-2">
+                <Button asChild>
+                  <Link href="/lecturer/import">
+                    <PlusIcon /> Tạo lớp từ Excel
+                  </Link>
+                </Button>
+                <Button asChild variant="outline">
+                  <Link href="/lecturer/classes/new">
+                    <PencilLineIcon /> Tạo lớp thủ công
+                  </Link>
+                </Button>
+              </div>
+            }
+          />
+        )}
+        {rows && rows.length > 0 && (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {rows.map((r) => (
+              <ClassCard key={r.cls.id} row={r} />
+            ))}
+          </div>
+        )}
+      </div>
     </>
   );
 }

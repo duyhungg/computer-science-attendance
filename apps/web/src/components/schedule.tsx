@@ -82,7 +82,7 @@ function MeetingState({ o, now }: { o: Occurrence; now: number }) {
 // ---------------------------------------------------------------- dashboard: today
 
 /** Today's meetings of the lecturer's classes, with a one-tap start. */
-export function TodaySchedule() {
+export function TodaySchedule({ onReady }: { onReady?: () => void }) {
   const router = useRouter();
   const [items, setItems] = useState<Occurrence[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -91,8 +91,9 @@ export function TodaySchedule() {
   const load = useCallback(() => {
     api<Occurrence[]>("/schedule/today")
       .then(setItems)
-      .catch(() => setItems([]));
-  }, []);
+      .catch(() => setItems([]))
+      .finally(() => onReady?.());
+  }, [onReady]);
   useEffect(() => {
     load();
     // The start window opens while the page is open: refresh every minute.

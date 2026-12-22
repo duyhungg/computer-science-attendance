@@ -6,8 +6,7 @@ import { Loader2Icon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ErrorAlert } from "@/components/app";
-import { Brand } from "@/components/Brand";
-import { LoginIllustration } from "@/components/LoginIllustration";
+import { Emblem, SchoolName } from "@/components/Brand";
 import { GoogleButton } from "@/components/GoogleButton";
 import { GoogleSignupDialog } from "@/components/GoogleSignupDialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -89,24 +88,26 @@ export default function LoginPage() {
 
   return (
     <main ref={root} data-page="login" className="grid min-h-dvh bg-card lg:grid-cols-2">
-      {/* Brand panel (desktop): logo + illustration, no text */}
-      <section className="relative hidden overflow-hidden bg-primary text-white lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col">
+      {/* Brand panel (desktop): the school's emblem and name, nothing else */}
+      <section className="relative hidden overflow-hidden bg-primary text-white lg:sticky lg:top-0 lg:grid lg:h-dvh lg:place-items-center">
         <div className="bg-grid-inverted absolute inset-0" />
         <div className="pointer-events-none absolute -right-32 -bottom-40 size-[28rem] rounded-full bg-white/5" />
-        <div data-hero className="relative p-10 xl:p-14">
-          <Brand inverted />
-        </div>
-        {/* Sits on the bottom edge: the lecturer's shoulders run out of the frame. */}
-        <div className="relative flex min-h-0 flex-1 items-end justify-center px-10 pt-2 xl:px-14">
-          <LoginIllustration />
+        <div data-hero className="relative flex flex-col items-center px-10 text-center">
+          <span className="grid place-items-center rounded-full bg-white p-4 shadow-2xl shadow-black/25">
+            <Emblem size={176} />
+          </span>
+          <SchoolName className="mt-9 text-[22px] xl:text-[28px]" />
         </div>
       </section>
 
       {/* Form: one card on a dotted background */}
       <section className="bg-dots flex flex-col bg-background">
         {/* Brand bar (mobile) */}
-        <div className="bg-primary px-5 py-6 text-white lg:hidden">
-          <Brand inverted />
+        <div className="flex flex-col items-center gap-3 bg-primary px-5 py-7 text-center text-white lg:hidden">
+          <span className="grid place-items-center rounded-full bg-white p-1.5">
+            <Emblem size={64} />
+          </span>
+          <SchoolName className="text-[15px]" />
         </div>
         <div className="flex flex-1 items-start justify-center px-4 py-8 sm:px-8 sm:py-14 lg:items-center">
           <div className="w-full max-w-[440px] rounded-[20px] border bg-card px-6 py-9 shadow-[0_12px_40px_-12px_rgb(0_37_63/0.18)] sm:px-10 sm:py-11">

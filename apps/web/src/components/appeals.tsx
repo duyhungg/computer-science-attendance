@@ -209,14 +209,15 @@ export function SessionAppeals({ sessionId, onChanged }: { sessionId: string; on
 }
 
 /** Pending appeals across the lecturer's classes (dashboard). Hidden when there are none. */
-export function PendingAppeals() {
+export function PendingAppeals({ onReady }: { onReady?: () => void }) {
   const [items, setItems] = useState<AppealView[] | null>(null);
   const load = useCallback(
     () =>
       api<AppealView[]>("/appeals?status=pending")
         .then(setItems)
-        .catch(() => setItems([])),
-    [],
+        .catch(() => setItems([]))
+        .finally(() => onReady?.()),
+    [onReady],
   );
   useEffect(() => {
     void load();

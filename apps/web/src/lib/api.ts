@@ -1,6 +1,6 @@
 "use client";
 
-import type { GoogleSignInOut, TokenPair } from "./types";
+import type { GoogleSignInOut, Me, TokenPair } from "./types";
 
 const BASE = "/api/v1";
 const ACCESS = "att_access";
@@ -20,7 +20,12 @@ export function saveTokens(t: TokenPair): void {
   localStorage.setItem(REFRESH, t.refresh_token);
 }
 
+/** The signed-in account, kept in memory so the page frame and side menu stay on screen when
+ * moving between pages instead of loading it again each time (see useMe). */
+export const session: { me: Me | null } = { me: null };
+
 export function clearTokens(): void {
+  session.me = null;
   localStorage.removeItem(ACCESS);
   localStorage.removeItem(REFRESH);
 }
@@ -204,11 +209,13 @@ export async function loginWithGoogle(credential: string): Promise<GoogleSignup 
   const out = await postPublic<GoogleSignInOut>("/auth/google", { credential });
   if (out.signup) return { credential, ...out.signup };
   if (!out.access_token || !out.refresh_token) throw new ApiError(500, "Đăng nhập Google thất bại");
+  session.me = null; // maybe another account than before
   saveTokens({ access_token: out.access_token, refresh_token: out.refresh_token, token_type: out.token_type });
   return null;
 }
 
 export async function signupWithGoogle(credential: string, student_code: string, full_name: string): Promise<void> {
+  session.me = null;
   saveTokens(await postPublic<TokenPair>("/auth/google/signup", { credential, student_code, full_name }));
 }
 

@@ -4,17 +4,17 @@ import {
   CalendarCheckIcon,
   CameraIcon,
   CheckCircle2Icon,
-  HistoryIcon,
   ImageUpIcon,
   Loader2Icon,
   MessageSquareWarningIcon,
-  ScanFaceIcon,
   ShieldCheckIcon,
   Trash2Icon,
   UserRoundIcon,
   XIcon,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { EmptyState, ErrorAlert, PageHeader, StatusBadge } from "@/components/app";
 import { showMirrored, useCameraCapture } from "@/components/CameraCapture";
@@ -26,7 +26,7 @@ import { Shell } from "@/components/Shell";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import {
   Dialog,
   DialogClose,
@@ -37,6 +37,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Progress } from "@/components/ui/progress";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { api, upload } from "@/lib/api";
 import { shrinkImage } from "@/lib/image";
@@ -244,7 +245,12 @@ function ProfileCard({ me, status }: { me: Me; status: EnrollStatus | null }) {
           ) : status.enrolled ? (
             <Badge variant="success">Đã đăng ký</Badge>
           ) : (
-            <Badge variant="warning">Chưa đăng ký</Badge>
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <Badge variant="warning">Chưa đăng ký</Badge>
+              <Link href="/student?tab=khuon-mat" className="text-primary underline underline-offset-4">
+                Đăng ký ngay
+              </Link>
+            </span>
           )}
         </InfoRow>
       </dl>
@@ -252,7 +258,17 @@ function ProfileCard({ me, status }: { me: Me; status: EnrollStatus | null }) {
   );
 }
 
+/** The parts of the student area, by ?tab= (the side menu); no tab is the overview. */
+const TAB_TITLE: Record<string, string> = {
+  "lich-hoc": "Lịch học",
+  "lich-su": "Lịch sử điểm danh",
+  "khuon-mat": "Khuôn mặt của tôi",
+  "tham-gia-lop": "Tham gia lớp",
+};
+
 function StudentHome({ me }: { me: Me }) {
+  const param = useSearchParams().get("tab") ?? "";
+  const tab = param in TAB_TITLE ? param : "";
   const [consent, setConsent] = useState<Consent>(null);
   const [status, setStatus] = useState<EnrollStatus | null>(null);
   const [files, setFiles] = useState<File[]>([]);
@@ -358,12 +374,17 @@ function StudentHome({ me }: { me: Me }) {
 
   return (
     <>
-      <PageHeader title="Thông tin sinh viên" />
+      <PageHeader title={TAB_TITLE[tab] ?? "Thông tin sinh viên"} />
       <ErrorAlert error={error} />
 
-      <div className="grid items-start gap-4 lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[340px_minmax(0,1fr)]">
-        <ProfileCard me={me} status={status} />
-        <div id="lich-hoc" className="scroll-mt-20">
+      {/* Every part stays mounted, only hidden: switching is instant, and selfies being chosen
+          or uploaded are not lost. */}
+      <div
+        hidden={tab !== "" && tab !== "lich-hoc"}
+        className={cn(!tab && "grid items-start gap-4 lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[340px_minmax(0,1fr)]")}
+      >
+        {!tab && <ProfileCard me={me} status={status} />}
+        <div>
           <StudentTimetable
             onAppeal={(m) =>
               m.session_id &&
@@ -380,14 +401,13 @@ function StudentHome({ me }: { me: Me }) {
         </div>
       </div>
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-        <Card id="khuon-mat" className="scroll-mt-20">
+      <div hidden={tab !== "khuon-mat"} className="max-w-3xl">
+        <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <ScanFaceIcon className="size-5 text-primary" /> Khuôn mặt của tôi
-            </CardTitle>
             <CardDescription>
-              {enrolled ? (
+              {!status ? (
+                "Đang tải…"
+              ) : enrolled ? (
                 <span className="inline-flex items-center gap-1.5 text-emerald-700">
                   <CheckCircle2Icon className="size-4" /> Đã đăng ký ({status?.profiles} mẫu)
                 </span>
@@ -397,7 +417,9 @@ function StudentHome({ me }: { me: Me }) {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            {!consent ? (
+            {!status ? (
+              <Skeleton className="h-52" />
+            ) : !consent ? (
               <>
                 <Alert variant="info">
                   <ShieldCheckIcon />
@@ -452,12 +474,10 @@ function StudentHome({ me }: { me: Me }) {
           </CardContent>
         </Card>
 
-        <Card id="lich-su" className="scroll-mt-20">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <HistoryIcon className="size-5 text-primary" /> Lịch sử điểm danh
-            </CardTitle>
-          </CardHeader>
+      </div>
+
+      <div hidden={tab !== "lich-su"}>
+        <Card>
           <CardContent className="space-y-4">
             <dl className="grid grid-cols-4 divide-x rounded-lg bg-muted/60 py-2.5 text-center">
               {[
@@ -503,7 +523,7 @@ function StudentHome({ me }: { me: Me }) {
         </Card>
       </div>
 
-      <div id="tham-gia-lop" className="scroll-mt-20">
+      <div hidden={tab !== "tham-gia-lop"}>
         <JoinClassCard />
       </div>
       <AppealDialog
@@ -519,5 +539,13 @@ function StudentHome({ me }: { me: Me }) {
 }
 
 export default function StudentPage() {
-  return <Shell role="student">{(me) => <StudentHome me={me} />}</Shell>;
+  return (
+    <Shell role="student">
+      {(me) => (
+        <Suspense fallback={null}>
+          <StudentHome me={me} />
+        </Suspense>
+      )}
+    </Shell>
+  );
 }

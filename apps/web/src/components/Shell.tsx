@@ -18,10 +18,9 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { Emblem } from "@/components/Brand";
-import { Reveal } from "@/components/motion";
+import { usePathname, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { Emblem, SCHOOL_NAME } from "@/components/Brand";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -38,7 +37,6 @@ import { useMe } from "@/lib/useMe";
 import { cn } from "@/lib/utils";
 
 const ROLE_LABEL: Record<string, string> = { admin: "Quản trị", lecturer: "Giảng viên", student: "Sinh viên" };
-const SCHOOL = "Trường Đại học Công nghệ Kỹ thuật TP.HCM";
 
 type NavItem = {
   href: string;
@@ -63,16 +61,16 @@ const TEACHING: NavSection = {
   ],
 };
 
-// The student area is one page: the menu jumps to its sections.
+// The student area is one page: ?tab= picks the part it shows (see app/student/page.tsx).
 const STUDENT: NavSection[] = [
   { title: "Trang cá nhân", items: [{ href: "/student", label: "Tổng quan", icon: HomeIcon }] },
   {
     title: "Tra cứu thông tin",
     items: [
-      { href: "/student#lich-hoc", label: "Lịch học", icon: CalendarDaysIcon },
-      { href: "/student#lich-su", label: "Lịch sử điểm danh", icon: HistoryIcon },
-      { href: "/student#khuon-mat", label: "Khuôn mặt của tôi", icon: ScanFaceIcon },
-      { href: "/student#tham-gia-lop", label: "Tham gia lớp", icon: UserPlusIcon },
+      { href: "/student?tab=lich-hoc", label: "Lịch học", icon: CalendarDaysIcon },
+      { href: "/student?tab=lich-su", label: "Lịch sử điểm danh", icon: HistoryIcon },
+      { href: "/student?tab=khuon-mat", label: "Khuôn mặt của tôi", icon: ScanFaceIcon },
+      { href: "/student?tab=tham-gia-lop", label: "Tham gia lớp", icon: UserPlusIcon },
     ],
   },
 ];
@@ -90,32 +88,16 @@ function initials(name: string): string {
   return ((parts.at(-2)?.[0] ?? "") + (parts.at(-1)?.[0] ?? "")).toUpperCase();
 }
 
-function subscribeHash(onChange: () => void): () => void {
-  window.addEventListener("hashchange", onChange);
-  return () => window.removeEventListener("hashchange", onChange);
-}
-
-/** The URL hash (#lich-hoc), so the student menu can show which section was opened. */
-function useHash(): string {
-  return useSyncExternalStore(
-    subscribeHash,
-    () => window.location.hash,
-    () => "",
-  );
-}
-
-function isActive(item: NavItem, path: string, hash: string): boolean {
-  const [base, anchor] = item.href.split("#");
-  if (anchor !== undefined) return path === base && hash === `#${anchor}`;
+function isActive(item: NavItem, path: string, tab: string | null): boolean {
+  const [base, query] = item.href.split("?tab=");
   if (item.match) return item.match(path);
-  if (path !== item.href) return false;
-  // "Tổng quan" is active on the page itself, not while a section of it is open.
-  return !hash || !sectionsFor("student").some((s) => s.items.some((i) => i.href === `${path}${hash}`));
+  // Only the student menu uses ?tab=; "Tổng quan" is the page without one.
+  return path === base && (base !== "/student" || (query ?? null) === tab);
 }
 
 function SideNav({ me, onNavigate }: { me: Me; onNavigate?: () => void }) {
   const path = usePathname();
-  const hash = useHash();
+  const tab = useSearchParams().get("tab");
   const home = me.role === "student" ? "/student" : me.role === "admin" ? "/admin" : "/lecturer";
   return (
     <div className="flex h-full flex-col bg-primary text-white">
@@ -129,7 +111,6 @@ function SideNav({ me, onNavigate }: { me: Me; onNavigate?: () => void }) {
           <Emblem size={64} />
         </span>
         <span className="text-[13px] font-bold tracking-[0.14em] text-white">HCMUTE</span>
-        <span className="-mt-1.5 text-xs text-white/70">Điểm danh khuôn mặt</span>
       </Link>
 
       <div className="flex items-center gap-3 border-y border-white/15 px-5 py-4">
@@ -151,7 +132,7 @@ function SideNav({ me, onNavigate }: { me: Me; onNavigate?: () => void }) {
             <p className="px-3 pb-2 text-xs font-bold tracking-[0.06em] text-amber-400 uppercase">{section.title}</p>
             <ul className="space-y-0.5">
               {section.items.map((item) => {
-                const active = isActive(item, path, hash);
+                const active = isActive(item, path, tab);
                 return (
                   <li key={item.href}>
                     <Link
@@ -219,7 +200,9 @@ function MobileNav({ me, open, onClose }: { me: Me; open: boolean; onClose: () =
           open ? "translate-x-0" : "-translate-x-full",
         )}
       >
-        <SideNav me={me} onNavigate={onClose} />
+        <Suspense fallback={null}>
+          <SideNav me={me} onNavigate={onClose} />
+        </Suspense>
         <button
           ref={closeRef}
           type="button"
@@ -243,7 +226,6 @@ export function Shell({
   role: "admin" | "lecturer" | "student" | "any";
 }) {
   const { me, loading } = useMe();
-  const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
 
   if (loading || !me) {
@@ -251,7 +233,7 @@ export function Shell({
       <div className="min-h-dvh lg:pl-[264px]">
         <div className="fixed inset-y-0 left-0 hidden w-[264px] bg-primary lg:block" />
         <div className="h-[62px] bg-primary" />
-        <div className="mx-auto max-w-6xl space-y-4 px-4 py-8">
+        <div className="max-w-[1680px] space-y-5 px-3 py-4 sm:px-5 sm:py-5 lg:px-6">
           <Skeleton className="h-11 w-72" />
           <Skeleton className="h-28 w-full" />
           <Skeleton className="h-64 w-full" />
@@ -268,7 +250,9 @@ export function Shell({
   return (
     <div className="min-h-dvh lg:pl-[264px]">
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[264px] shadow-[4px_0_24px_-12px_rgb(0_0_0/0.35)] lg:block">
-        <SideNav me={me} />
+        <Suspense fallback={null}>
+          <SideNav me={me} />
+        </Suspense>
       </aside>
       <MobileNav me={me} open={menuOpen} onClose={() => setMenuOpen(false)} />
 
@@ -287,8 +271,8 @@ export function Shell({
             <Emblem size={30} />
           </span>
           <p className="min-w-0 flex-1 truncate font-semibold tracking-wide text-white/90 uppercase">
-            <span className="hidden text-[19px] md:inline lg:text-[22px]">{SCHOOL}</span>
-            <span className="text-[15px] md:hidden">HCMUTE · Điểm danh</span>
+            <span className="hidden text-[19px] md:inline lg:text-[22px]">{SCHOOL_NAME}</span>
+            <span className="block text-xs leading-tight text-wrap md:hidden">{SCHOOL_NAME}</span>
           </p>
           {/* Not modal: a modal menu locks the page scroll (the header shifts by the scrollbar's
               width) and blocks the pointer everywhere else, so the side menu stops reacting. */}
@@ -324,9 +308,8 @@ export function Shell({
       </header>
 
       <main className="max-w-[1680px] px-3 py-4 pb-24 sm:px-5 sm:py-5 lg:px-6">
-        <Reveal key={pathname} className="space-y-5">
-          {children(me)}
-        </Reveal>
+        {/* No entrance animation: it made every menu click look like the page jumping. */}
+        <div className="space-y-5">{children(me)}</div>
       </main>
     </div>
   );
