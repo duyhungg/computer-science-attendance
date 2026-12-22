@@ -21,6 +21,7 @@ os.environ["STORAGE_LOCAL_DIR"] = tempfile.mkdtemp(prefix="attendance-test-")
 os.environ["JWT_SECRET"] = "test-secret-that-is-at-least-32-bytes-long"
 os.environ["MATCH_THRESHOLD_HIGH"] = "0.9"
 os.environ["MATCH_THRESHOLD_LOW"] = "0.6"
+os.environ["MATCH_MIN_GAP"] = "0"  # tested on its own in test_gap_rule.py
 
 from alembic.config import Config  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402

@@ -34,10 +34,18 @@ def main() -> None:
     ap.add_argument("--high", type=float, default=0.55)
     ap.add_argument("--low", type=float, default=0.40)
     ap.add_argument("--min-quality", type=float, default=0.5)
+    ap.add_argument("--gap-score", type=float, default=0.45)
+    ap.add_argument("--gap", type=float, default=0.12, help="gap rule (ADR 0007), 0 = off")
     args = ap.parse_args()
 
     engine = get_engine(args.engine)
-    th = MatchThresholds(high=args.high, low=args.low, min_quality=args.min_quality)
+    th = MatchThresholds(
+        high=args.high,
+        low=args.low,
+        min_quality=args.min_quality,
+        gap_score=args.gap_score,
+        min_gap=args.gap,
+    )
     images = ROOT / "images"
     manifest: dict[str, list[str]] = json.loads((ROOT / "manifest.json").read_text())
 
@@ -79,7 +87,7 @@ def main() -> None:
 
     n = max(1, len(manifest))
     print("\n=== Summary (per photo) ===")
-    print(f"engine          {engine.model_version}  high={args.high} low={args.low}")
+    print(f"engine          {engine.model_version}  high={args.high} low={args.low} gap={args.gap_score}+{args.gap}")
     print(f"recall          {tp / max(1, total_expected):.3f}  ({tp}/{total_expected})")
     print(f"wrong identity  {wrong / max(1, tp + wrong):.3f}  ({wrong})")
     print(f"missed          {missed}")

@@ -6,6 +6,7 @@ The real code runs end to end: FaceEngine (detect + embed) -> match_faces per ro
 photos, ADR 0003) -> compute_session_attendance (the single source of truth, CLAUDE.md §4).
 It reports, against ground_truth.json:
   - per round: recall, wrong identities (the number that must stay at 0), faces left for review
+  - strangers: with part of the class not enrolled, how often they are taken for a classmate
   - per session: final statuses, (a) AI alone, (b) AI + lecturer confirming the review list
   - per student over the month: absences found vs real, the 20 % absence rule
 Writes <data>/results/report.md, results.json and per_student.csv.
@@ -17,6 +18,7 @@ import argparse
 import csv
 import json
 import pickle
+import random
 import sys
 import time
 from collections import Counter
@@ -167,7 +169,13 @@ def evaluate(
 
     over = lambda n: n / max(1, n_sessions) > ABSENCE_LIMIT
     return {
-        "thresholds": {"high": th.high, "low": th.low, "min_quality": th.min_quality},
+        "thresholds": {
+            "high": th.high,
+            "low": th.low,
+            "min_quality": th.min_quality,
+            "gap_score": th.gap_score,
+            "min_gap": th.min_gap,
+        },
         "rounds": {
             **face,
             "recall": face["found"] / max(1, face["expected"]),
@@ -188,6 +196,41 @@ def evaluate(
         },
         "sessions": sessions_out,
     }
+
+
+def partly_enrolled(
+    truth: dict, codes: list[str], gallery: dict, photos: dict, th: MatchThresholds
+) -> list[dict]:
+    """Random classes where only some students enrolled: the others are strangers in the room.
+    With everybody enrolled a wrong name is hard to provoke, so this is the stricter test."""
+    idx = {c: i for i, c in enumerate(codes)}
+    rng = random.Random(7)
+    out = []
+    for size in (5, 10, 20, 40):
+        if size >= len(gallery):
+            continue
+        found = expected = wrong = 0
+        for _ in range(20):
+            sub = {k: gallery[k] for k in rng.sample(sorted(gallery), size)}
+            for rnd in (r for s in truth["sessions"] for r in s["rounds"]):
+                faces = [f for p in rnd["photos"] for f in photos[p["file"]]]
+                groups = [p["file"] for p in rnd["photos"] for _ in photos[p["file"]]]
+                really = {idx[c] for p in rnd["photos"] for c in p["students"]}
+                res = match_faces(
+                    [f.embedding for f in faces],
+                    [f.quality for f in faces],
+                    sub,
+                    th,
+                    groups=groups,
+                )
+                got = {m.student_id for m in res if m.decision is Decision.MATCHED}
+                found += len(got & really)
+                wrong += len(got - really)
+                expected += len(really & set(sub))
+        out.append(
+            {"enrolled": size, "found": found, "expected": expected, "wrong": wrong}
+        )
+    return out
 
 
 def verdict(r: dict) -> list[str]:
@@ -266,7 +309,8 @@ def write_report(
             f"{len(truth['sessions'])} buổi, {n_photos} ảnh lớp; khuôn mặt tổng hợp DigiFace-1M."
         ),
         (
-            f"- Model: `{model}`; ngưỡng high={main['thresholds']['high']} low={main['thresholds']['low']}; "
+            f"- Model: `{model}`; ngưỡng high={main['thresholds']['high']} low={main['thresholds']['low']}, "
+            f"luật khoảng cách từ {main['thresholds']['gap_score']} hơn {main['thresholds']['min_gap']} (0 = tắt); "
             f"{sec:.2f} giây/ảnh trên máy chạy đánh giá."
         ),
         "",
@@ -311,18 +355,32 @@ def write_report(
             "cho đến khi giảng viên điểm danh tay; đó là hành vi đúng (CLAUDE.md §6)."
         ),
     ]
+    md += [
+        "",
+        "## Khi chỉ một phần lớp đăng ký khuôn mặt",
+        "",
+        "20 lớp ngẫu nhiên cho mỗi cỡ; người chưa đăng ký đóng vai người lạ trong ảnh.",
+        "",
+        "| Số người đã đăng ký | recall | nhận nhầm |",
+        "|---|---|---|",
+        *(
+            f"| {p['enrolled']} | {p['found'] / max(1, p['expected']):.1%} | "
+            f"{p['wrong']}/{p['found'] + p['wrong']} |"
+            for p in main["partly_enrolled"]
+        ),
+    ]
     if sweep:
         md += [
             "",
             "## Thử các ngưỡng",
             "",
-            "| high | low | recall | nhận nhầm | cần xác nhận (đúng/sai) | vắng mà ghi có mặt | sửa tay/buổi |",
-            "|---|---|---|---|---|---|---|",
+            "| high | low | gap | recall | nhận nhầm | cần xác nhận (đúng/sai) | vắng mà ghi có mặt | sửa tay/buổi |",
+            "|---|---|---|---|---|---|---|---|",
         ]
         for s in sweep:
             r, v = s["rounds"], s["attendance_ai_plus_review"]
             md.append(
-                f"| {s['thresholds']['high']:.2f} | {s['thresholds']['low']:.2f} | {r['recall']:.1%} | {r['wrong']} | "
+                f"| {s['thresholds']['high']:.2f} | {s['thresholds']['low']:.2f} | {s['thresholds']['min_gap']:.2f} | {r['recall']:.1%} | {r['wrong']} | "
                 f"{r['review_right']}/{r['review_wrong']} | {v['absent_shown_attending']} | {v['to_fix_per_session']:.1f} |"
             )
     md += [
@@ -344,10 +402,12 @@ def main() -> None:
     ap.add_argument("--high", type=float, default=0.55)
     ap.add_argument("--low", type=float, default=0.40)
     ap.add_argument("--min-quality", type=float, default=0.5)
+    ap.add_argument("--gap-score", type=float, default=0.45)
+    ap.add_argument("--gap", type=float, default=0.12, help="gap rule, 0 = off")
     ap.add_argument(
         "--sweep",
         default="",
-        help="other thresholds to try: high or high:low, e.g. 0.45,0.5:0.3,0.6",
+        help="other thresholds to try: high, high:low or high:low:gap, e.g. 0.45,0.5:0.3,0.55:0.4:0",
     )
     ap.add_argument(
         "--fresh",
@@ -366,21 +426,24 @@ def main() -> None:
         model, codes, gallery, photos, sec = analyse(args.data, truth, args.engine)
         cache.parent.mkdir(exist_ok=True)
         cache.write_bytes(pickle.dumps((model, codes, gallery, photos, sec)))
-    main_res = evaluate(
-        truth,
-        codes,
-        gallery,
-        photos,
-        MatchThresholds(args.high, args.low, args.min_quality),
+    th = MatchThresholds(
+        args.high, args.low, args.min_quality, args.gap_score, args.gap
     )
+    main_res = evaluate(truth, codes, gallery, photos, th)
+    main_res["partly_enrolled"] = partly_enrolled(truth, codes, gallery, photos, th)
     sweep = []
     for item in [x.strip() for x in args.sweep.split(",") if x.strip()]:
-        high_s, _, low_s = item.partition(":")
-        h = float(high_s)
-        low = float(low_s) if low_s else min(args.low, h - 0.05)
+        parts = [float(x) for x in item.split(":")]
+        h = parts[0]
+        low = parts[1] if len(parts) > 1 else min(args.low, h - 0.05)
+        gap = parts[2] if len(parts) > 2 else args.gap
         sweep.append(
             evaluate(
-                truth, codes, gallery, photos, MatchThresholds(h, low, args.min_quality)
+                truth,
+                codes,
+                gallery,
+                photos,
+                MatchThresholds(h, low, args.min_quality, args.gap_score, gap),
             )
         )
     write_report(args.data, model, sec, main_res, sweep, truth)

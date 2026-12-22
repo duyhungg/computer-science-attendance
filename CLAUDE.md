@@ -65,7 +65,7 @@ Thêm thư viện mới: ghi lý do trong mô tả PR. Đổi một dòng trong 
 - AI chỉ **đề xuất**; không bao giờ tự đánh vắng hoặc chốt buổi khi giảng viên chưa xác nhận.
 - Chỉ so khớp với sinh viên **thuộc lớp đó** (`enrollments`), không tìm trên toàn trường.
 - Mỗi sinh viên khớp tối đa một khuôn mặt mỗi round (gán bằng Hungarian), gộp kết quả nhiều ảnh trong round.
-- Hai ngưỡng: `>= THRESHOLD_HIGH` → có mặt; giữa hai ngưỡng → cần xác nhận; `< THRESHOLD_LOW` → mặt lạ. Ngưỡng đọc từ config, chọn bằng tập kiểm thử, không hard-code.
+- Hai ngưỡng: `>= THRESHOLD_HIGH` → có mặt; giữa hai ngưỡng → cần xác nhận, trừ khi đạt `MATCH_GAP_SCORE` và hơn sinh viên giống thứ hai của lớp ít nhất `MATCH_MIN_GAP` → có mặt (ADR 0007); `< THRESHOLD_LOW` → mặt lạ. Ngưỡng đọc từ config, chọn bằng tập kiểm thử, không hard-code.
 - Ưu tiên bỏ sót hơn nhận nhầm người: tỉ lệ nhận nhầm là chỉ số quan trọng nhất.
 - Mọi embedding lưu kèm `model_version`; không bao giờ so khớp embedding của hai model khác nhau. Đổi model = migration tính lại toàn bộ embedding.
 - Mọi truy cập model đi qua interface `FaceEngine` (`detect`, `embed`, `quality`); code ngoài `services/ai` không import trực tiếp InsightFace/ONNX.

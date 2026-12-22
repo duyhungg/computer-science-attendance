@@ -42,7 +42,11 @@ from face_ai.engine import load_image
 def thresholds() -> MatchThresholds:
     s = get_settings()
     return MatchThresholds(
-        high=s.match_threshold_high, low=s.match_threshold_low, min_quality=s.min_face_quality
+        high=s.match_threshold_high,
+        low=s.match_threshold_low,
+        min_quality=s.min_face_quality,
+        gap_score=s.match_gap_score,
+        min_gap=s.match_min_gap,
     )
 
 

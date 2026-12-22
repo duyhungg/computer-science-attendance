@@ -4,17 +4,25 @@ import { api } from "@/lib/api";
 import { shrinkImage } from "@/lib/image";
 import type { SessionOut } from "@/lib/types";
 
+/** The server refuses larger files (MAX_UPLOAD_MB). */
+const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+/** The server reads class photos at most this many px on the long side (face_ai load_image). */
+const CLASS_PHOTO_MAX_SIDE = 2560;
+
 /**
- * The server reads class photos at most this many px on the long side (face_ai load_image),
- * so anything larger only makes the upload slower on mobile data.
+ * Class photos go up untouched: re-encoding them in the browser costs a little recognition
+ * (measured with eval/run_month.py: recall 52.3 % -> 50.6 %). Only a file the server would
+ * refuse is shrunk.
  */
-export const CLASS_PHOTO_MAX_SIDE = 2560;
+async function prepare(f: File): Promise<File> {
+  return f.size > MAX_UPLOAD_BYTES ? shrinkImage(f, CLASS_PHOTO_MAX_SIDE, 0.92) : f;
+}
 
 export function isImage(f: File): boolean {
   return f.type.startsWith("image/") || /\.(heic|heif)$/i.test(f.name);
 }
 
-/** Shrinks and uploads class photos to a round, one by one. */
+/** Uploads class photos to a round, one by one. */
 export async function uploadClassPhotos(
   roundId: number,
   files: File[],
@@ -23,7 +31,7 @@ export async function uploadClassPhotos(
   const list = files.filter(isImage);
   for (const [i, f] of list.entries()) {
     const fd = new FormData();
-    fd.append("file", await shrinkImage(f, CLASS_PHOTO_MAX_SIDE, 0.9));
+    fd.append("file", await prepare(f));
     await api(`/rounds/${roundId}/photos`, { method: "POST", body: fd });
     onProgress?.(i + 1, list.length);
   }

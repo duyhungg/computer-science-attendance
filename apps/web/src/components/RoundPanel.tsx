@@ -82,7 +82,7 @@ export function RoundPanel({
     max: 10,
     onCapture: (files) => void upload(files),
     title: `Chụp ảnh lớp · Lượt ${round.round_no}`,
-    hint: "Đứng ở đầu lớp, chụp mỗi ảnh một khu vực. Chụp xong bấm Xong để tải lên.",
+    hint: "Nên chụp ít nhất 2 ảnh từ góc khác nhau, lớp đông thì 3–4 ảnh chồng lên nhau: ai có mặt trong 2 ảnh dễ được nhận ra hơn. Chụp xong bấm Xong.",
   });
   const canUpload = !!result && result.round.status !== "confirmed" && !sessionClosed;
   const startCamera = camera.start;
@@ -181,7 +181,7 @@ export function RoundPanel({
             {uploading ? `Đang tải ảnh ${uploading.done}/${uploading.total}…` : "Hoặc chọn ảnh có sẵn"}
           </span>
           <span className="max-w-sm text-xs text-muted-foreground">
-            Từ thư viện ảnh hoặc kéo thả vào đây. Có thể chọn nhiều ảnh, mỗi ảnh một khu vực của lớp. Một sinh viên xuất hiện ở nhiều ảnh chỉ được tính một lần.
+            Từ thư viện ảnh hoặc kéo thả vào đây. Nên chọn ít nhất 2 ảnh khác góc, lớp đông thì 3–4 ảnh chồng lên nhau. Một sinh viên có trong nhiều ảnh chỉ được tính một lần.
           </span>
           {uploading && <Progress value={(uploading.done / uploading.total) * 100} className="mt-2 max-w-xs" />}
           <input

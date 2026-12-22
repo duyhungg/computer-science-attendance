@@ -333,6 +333,8 @@ def confirm_round(
         mark.confirmed_by = user.id
         # A face the lecturer confirmed in "review" improves the student's profile, but
         # only while the student still consents (they may have revoked since the photo).
+        # Automatic matches never do, even weak ones accepted by the gap rule: nobody looked
+        # at them one by one, and a wrong one would spoil the profile for good.
         if (
             det is not None
             and seen

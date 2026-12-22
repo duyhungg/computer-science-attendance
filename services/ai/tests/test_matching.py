@@ -134,3 +134,64 @@ def test_pad_to_shrink_centres_image_and_reports_offset() -> None:
     assert (ox, oy) == (75, 30)
     assert canvas.getpixel((ox, oy)) == (255, 0, 0)
     assert canvas.getpixel((ox - 1, oy)) == (128, 128, 128)
+
+
+# ---- gap rule (ADR 0007)
+
+GAP = MatchThresholds(high=0.8, low=0.4, min_quality=0.5, gap_score=0.45, min_gap=0.12)
+
+
+def classmates(n: int = 12) -> dict[int, np.ndarray]:
+    return {i: np.stack([vec(i)]) for i in range(1, n + 1)}
+
+
+def middling() -> np.ndarray:
+    """A face of student 1 scoring about 0.6: over gap_score, under high."""
+    face = l2_normalize(vec(1) + 1.3 * vec(99))
+    assert GAP.gap_score < float(face @ vec(1)) < GAP.high
+    return face
+
+
+def test_gap_rule_accepts_a_middling_score_far_ahead_of_everyone_else() -> None:
+    (r,) = match_faces([middling()], [1.0], classmates(), GAP)
+    assert (r.student_id, r.decision) == (1, Decision.MATCHED)
+
+
+def test_gap_rule_off_leaves_it_for_review() -> None:
+    off = MatchThresholds(high=0.8, low=0.4, min_quality=0.5)
+    (r,) = match_faces([middling()], [1.0], classmates(), off)
+    assert (r.student_id, r.decision) == (1, Decision.REVIEW)
+
+
+def test_look_alikes_are_left_to_the_lecturer() -> None:
+    # Student 2 is nearly student 1's twin: the face leads by too little to pick one.
+    gallery = classmates() | {2: np.stack([noisy(vec(1), 0.3, 4)])}
+    (r,) = match_faces([middling()], [1.0], gallery, GAP)
+    assert r.decision is Decision.REVIEW
+
+
+def test_gap_rule_needs_enough_students_to_compare_with() -> None:
+    (r,) = match_faces([middling()], [1.0], classmates(9), GAP)
+    assert r.decision is Decision.REVIEW
+    (r,) = match_faces([middling()], [1.0], classmates(10), GAP)
+    assert r.decision is Decision.MATCHED
+
+
+def test_gap_rule_does_not_apply_below_gap_score() -> None:
+    face = l2_normalize(vec(1) + 2.2 * vec(99))
+    assert GAP.low <= float(face @ vec(1)) < GAP.gap_score
+    (r,) = match_faces([face], [1.0], classmates(), GAP)
+    assert r.decision is Decision.REVIEW
+
+
+def test_confident_by_gap_in_one_photo_counts_once_over_two_photos() -> None:
+    res = match_faces([middling(), vec(1)], [1.0, 1.0], classmates(), GAP, groups=["a", "b"])
+    assert [(r.student_id, r.decision) for r in res] == [
+        (1, Decision.DUPLICATE),
+        (1, Decision.MATCHED),
+    ]
+
+
+def test_invalid_gap() -> None:
+    with pytest.raises(ValueError):
+        MatchThresholds(min_gap=-0.1)

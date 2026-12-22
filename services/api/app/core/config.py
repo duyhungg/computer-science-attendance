@@ -34,6 +34,11 @@ class Settings(BaseSettings):
     face_engine: str = "insightface"  # or "fake"
     match_threshold_high: float = 0.55
     match_threshold_low: float = 0.40
+    # Gap rule (ADR 0007): a score below `high` still counts as seen when it is at least
+    # match_gap_score and leads the second most similar student of the class by match_min_gap.
+    # match_min_gap=0 turns it off.
+    match_gap_score: float = 0.45
+    match_min_gap: float = 0.12
     min_face_quality: float = 0.5
     enrollment_min_photos: int = 3
     enrollment_max_photos: int = 5
