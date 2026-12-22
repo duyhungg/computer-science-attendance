@@ -35,6 +35,7 @@ from app.models import (
 )
 from app.services import attendance_service, recognition, schedule_service
 from app.services.audit import audit
+from app.services.photo_images import face_sheet
 from app.storage import get_storage
 from face_ai import Decision
 
@@ -235,6 +236,19 @@ def add_photo(
     return photo
 
 
+def photo_face_sheet(db: Session, photo: SessionPhoto) -> bytes:
+    from face_ai.engine import load_image
+
+    assert photo.storage_key is not None
+    img = load_image(get_storage().get(photo.storage_key))
+    # Boxes are in the pixels the photo had when it was analysed; older ones were shrunk first.
+    scale = img.width / (photo.width or img.width)
+    boxes = db.scalars(
+        select(Detection.bbox).where(Detection.photo_id == photo.id).order_by(Detection.id)
+    )
+    return face_sheet(img, [[v * scale for v in b] for b in boxes])
+
+
 @dataclass(frozen=True)
 class RoundView:
     photos: list[SessionPhoto]
@@ -300,7 +314,15 @@ def confirm_round(
     sess: ClassSession,
     cls: Class,
     present_ids: set[int],
+    faces: dict[int, int | None] | None = None,
 ) -> AttendanceRound:
+    """Record who the lecturer says was there.
+
+    faces: what the lecturer said about single faces, by detection id: the student it is, or
+    None when it is not the student the AI proposed.
+    """
+    faces = faces or {}
+    db.refresh(rnd, with_for_update=True)  # a photo may be arriving at this very moment
     if sess.status == SessionStatus.CLOSED:
         raise conflict("Buổi học đã chốt")
     if rnd.status == RoundStatus.PROCESSING:
@@ -316,9 +338,19 @@ def confirm_round(
             .where(SessionPhoto.round_id == rnd.id)
         )
     )
+    named = [sid for sid in faces.values() if sid is not None]
+    if not faces.keys() <= {d.id for d in detections}:
+        raise bad_request("Khuôn mặt không thuộc lượt này")
+    if len(named) != len(set(named)) or not set(named) <= present_ids:
+        raise bad_request("Mỗi khuôn mặt chỉ gán được cho một sinh viên có mặt")
+    for d in detections:
+        if d.id in faces:
+            d.matched_student_id = faces[d.id]
+            d.decision = Decision.UNKNOWN if faces[d.id] is None else Decision.MATCHED
     by_student = {
         d.matched_student_id: d
-        for d in detections
+        # A face the lecturer named comes last, so it wins over the AI's pick.
+        for d in sorted(detections, key=lambda d: d.id in faces)
         if d.matched_student_id and d.decision in (Decision.MATCHED, Decision.REVIEW)
     }
     consenting = recognition.consenting_students(db, list(roster_ids))
@@ -326,7 +358,8 @@ def confirm_round(
     for sid in roster_ids:
         det = by_student.get(sid)
         seen = sid in present_ids
-        method = "ai" if det is not None and det.decision == Decision.MATCHED and seen else "manual"
+        by_ai = det is not None and det.decision == Decision.MATCHED and det.id not in faces
+        method = "ai" if by_ai and seen else "manual"
         mark = db.get(RoundMark, (rnd.id, sid))
         if mark is None:
             mark = RoundMark(round_id=rnd.id, student_id=sid, seen=seen, method=method)
@@ -337,7 +370,9 @@ def confirm_round(
         # A face the lecturer confirmed in "review" improves the student's profile, but
         # only while the student still consents (they may have revoked since the photo).
         # Automatic matches never do, even weak ones accepted by the gap rule: nobody looked
-        # at them one by one, and a wrong one would spoil the profile for good.
+        # at them one by one, and a wrong one would spoil the profile for good. Nor do faces the
+        # AI did not recognise and the lecturer named: they are the hardest ones, and adding
+        # them caused wrong names in eval (ADR 0008).
         if (
             det is not None
             and seen
@@ -357,7 +392,10 @@ def confirm_round(
     rnd.status = RoundStatus.CONFIRMED
     db.flush()
     attendance_service.recompute(db, sess.id)
-    audit(db, user.id, "confirm", "round", rnd.id, after={"present": sorted(present_ids)})
+    after: dict[str, object] = {"present": sorted(present_ids)}
+    if faces:
+        after["faces"] = [{"detection": k, "student": v} for k, v in sorted(faces.items())]
+    audit(db, user.id, "confirm", "round", rnd.id, after=after)
     db.commit()
     return rnd
 

@@ -1,11 +1,14 @@
 "use client";
 
-import { CameraIcon, CheckCheckIcon, CheckIcon, ImageUpIcon, Loader2Icon, SearchIcon, SparklesIcon } from "lucide-react";
+import { CameraIcon, CheckCheckIcon, CheckIcon, ChevronDownIcon, ImagePlusIcon, ImageUpIcon, Loader2Icon, SearchIcon, SparklesIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ErrorAlert } from "@/components/app";
 import { liveCameraSupported, useCameraCapture } from "@/components/CameraCapture";
+import { ReviewFaces, UnknownFaces, matchesQuery, type ReviewFace } from "@/components/FaceReview";
+import { useFaceSheets } from "@/components/FaceTile";
 import { PhotoWithBoxes } from "@/components/PhotoWithBoxes";
+import { ShootOrUpload } from "@/components/ShootOrUpload";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -15,8 +18,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 import { isImage, uploadClassPhotos } from "@/lib/classPhotos";
 import { DECISION_LABEL, DECISION_STROKE, ROUND_STATUS_LABEL, formatClock } from "@/lib/labels";
-import type { RoundOut, RoundResult } from "@/lib/types";
+import type { DetectionOut, RoundOut, RoundResult } from "@/lib/types";
 import { cn } from "@/lib/utils";
+
+const NONE: DetectionOut[] = [];
+
+type Filter = "missing" | "seen" | "all";
 
 export function RoundPanel({
   round,
@@ -31,7 +38,14 @@ export function RoundPanel({
   autoCamera?: boolean;
 }) {
   const [result, setResult] = useState<RoundResult | null>(null);
-  const [checked, setChecked] = useState<Set<number>>(new Set());
+  // What the lecturer changed, on top of what the AI proposes: adding a photo proposes again
+  // and must not lose it.
+  const [manual, setManual] = useState<Map<number, boolean>>(new Map());
+  // Answers about single faces: the student it is, or null for "not who the AI proposed".
+  const [faces, setFaces] = useState<Map<number, number | null>>(new Map());
+  const [filter, setFilter] = useState<Filter>("missing");
+  // The names of a confirmed round stay folded: the session result below lists everybody.
+  const [namesOpen, setNamesOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState<{ done: number; total: number } | null>(null);
@@ -41,10 +55,7 @@ export function RoundPanel({
   const load = useCallback(
     () =>
       api<RoundResult>(`/rounds/${round.id}/result`)
-        .then((r) => {
-          setResult(r);
-          if (r.round.status !== "processing") setChecked(new Set(r.proposed_present_ids));
-        })
+        .then(setResult)
         .catch((e: Error) => setError(e.message)),
     [round.id],
   );
@@ -94,15 +105,30 @@ export function RoundPanel({
     startCamera();
   }, [autoCamera, canUpload, startCamera]);
 
-  async function confirm() {
+  const detections = result?.detections ?? NONE;
+  const editable = result?.round.status === "review" && !sessionClosed;
+  // Cut-out faces are only needed while there is something to decide.
+  const toLookAt = editable ? detections.filter((d) => d.decision === "review" || d.decision === "unknown") : NONE;
+  const sheets = useFaceSheets([...new Set(toLookAt.map((d) => d.photo_id))].sort((a, b) => a - b), detections);
+
+  async function confirm(present: number[]) {
     setBusy(true);
     setError(null);
     try {
       await api(`/rounds/${round.id}/confirm`, {
         method: "POST",
-        body: JSON.stringify({ present_student_ids: Array.from(checked) }),
+        body: JSON.stringify({
+          present_student_ids: present,
+          // A photo added later may have settled a face in the meantime: leave that one out.
+          faces: toLookAt
+            .filter((d) => faces.has(d.id) && (faces.get(d.id) === null) === (d.decision === "review"))
+            .map((d) => ({ detection_id: d.id, student_id: faces.get(d.id) ?? null })),
+        }),
       });
-      toast.success(`Đã xác nhận lượt ${round.round_no}: ${checked.size} sinh viên có mặt`);
+      toast.success(`Đã xác nhận lượt ${round.round_no}: ${present.length} sinh viên có mặt`);
+      setManual(new Map());
+      setFaces(new Map());
+      setFilter("all");
       await load();
       onConfirmed();
     } catch (e) {
@@ -121,24 +147,63 @@ export function RoundPanel({
     );
   }
   const status = result.round.status;
-  const editable = status === "review" && !sessionClosed;
+  const hasPhotos = result.photos.length > 0;
   const review = new Set(result.needs_review_ids);
   const proposed = new Set(result.proposed_present_ids);
   const prev = new Set(result.previously_seen_ids);
-  const q = query.trim().toLowerCase();
-  const roster = [...result.roster]
-    .filter((s) => !q || s.student_code.toLowerCase().includes(q) || s.full_name.toLowerCase().includes(q))
+  const byId = new Map(result.roster.map((s) => [s.id, s]));
+  const checked = new Set(result.roster.filter((s) => manual.get(s.id) ?? proposed.has(s.id)).map((s) => s.id));
+  const reviewFaces: ReviewFace[] = toLookAt.flatMap((d) => {
+    const student = d.decision === "review" && d.matched_student_id ? byId.get(d.matched_student_id) : undefined;
+    if (!student) return [];
+    return [{ detection: d, student, answer: faces.get(d.id) === null ? "no" : checked.has(student.id) ? "yes" : null }];
+  });
+  const open = new Set(reviewFaces.filter((f) => f.answer === null).map((f) => f.student.id));
+  // Groups follow the AI, not the ticks, so a row does not vanish when it is ticked.
+  const groups: Record<Filter, (id: number) => boolean> = {
+    missing: (id) => !proposed.has(id),
+    seen: (id) => proposed.has(id),
+    all: () => true,
+  };
+  const roster = result.roster
+    .filter((s) => (query.trim() ? matchesQuery(s, query) : groups[filter](s.id)))
     // Uncertain first, so the lecturer looks at them before confirming.
     .sort((a, b) => Number(review.has(b.id)) - Number(review.has(a.id)));
   const decisionCounts = Object.keys(DECISION_LABEL)
     .map((k) => [k, result.detections.filter((d) => d.decision === k).length] as const)
     .filter(([, n]) => n > 0);
-  const toggle = (id: number, on: boolean) => {
-    const next = new Set(checked);
-    if (on) next.add(id);
-    else next.delete(id);
-    setChecked(next);
-  };
+  /** Tick or untick a student; null = back to what the AI proposes. */
+  function mark(id: number, on: boolean | null) {
+    setManual((cur) => {
+      const next = new Map(cur);
+      if (on === null) next.delete(id);
+      else next.set(id, on);
+      return next;
+    });
+  }
+  function setFace(detectionId: number, value: number | null | undefined) {
+    setFaces((cur) => {
+      const next = new Map(cur);
+      if (value === undefined) next.delete(detectionId);
+      else next.set(detectionId, value);
+      return next;
+    });
+  }
+  function toggle(id: number, on: boolean) {
+    mark(id, on);
+    // Unticking a student also takes back the face they were given.
+    if (!on) for (const [d, s] of faces) if (s === id) setFace(d, undefined);
+  }
+  function answer(f: ReviewFace, a: "yes" | "no" | null) {
+    setFace(f.detection.id, a === "no" ? null : undefined);
+    mark(f.student.id, a === "yes" ? true : null);
+  }
+  function nameFace(detectionId: number, studentId: number | null) {
+    const before = faces.get(detectionId);
+    if (before) mark(before, null);
+    setFace(detectionId, studentId ?? undefined);
+    if (studentId !== null) mark(studentId, true);
+  }
 
   return (
     <div className="space-y-5">
@@ -149,14 +214,25 @@ export function RoundPanel({
           {status === "processing" && result.photos.length > 0 && <Loader2Icon className="animate-spin" />}
           {ROUND_STATUS_LABEL[status] ?? status}
         </Badge>
+        {canUpload && hasPhotos && (
+          <span className="ml-auto">
+            <ShootOrUpload onCamera={camera.start} onFiles={(files) => void upload(files)}>
+              <Button variant="outline" disabled={!!uploading}>
+                {uploading ? <Loader2Icon className="animate-spin" /> : <ImagePlusIcon />}
+                {uploading ? `Đang tải ${uploading.done}/${uploading.total}` : "Thêm ảnh"}
+                <ChevronDownIcon className="opacity-70" />
+              </Button>
+            </ShootOrUpload>
+          </span>
+        )}
       </div>
+      {camera.element}
 
-      {canUpload && (
+      {canUpload && !hasPhotos && (
         <div className="space-y-2">
         <Button type="button" disabled={!!uploading} onClick={camera.start} className="h-12 w-full text-base">
           <CameraIcon /> Mở camera chụp ảnh lớp
         </Button>
-        {camera.element}
         <label
           onDragOver={(e) => {
             e.preventDefault();
@@ -201,11 +277,17 @@ export function RoundPanel({
       <ErrorAlert error={error} />
 
       {result.photos.length > 0 && (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        // On a phone the photos sit side by side: swipe instead of scrolling past them all.
+        <div
+          className={cn(
+            "-mx-1 flex snap-x gap-3 overflow-x-auto px-1 pb-1 *:shrink-0 *:snap-center md:mx-0 md:grid md:grid-cols-2 md:overflow-visible md:px-0 *:md:w-auto",
+            result.photos.length > 1 ? "*:w-[88%]" : "*:w-full",
+          )}
+        >
           {result.photos.map((p) =>
             p.url && p.width && p.height ? (
+              <div key={p.id}>
               <PhotoWithBoxes
-                key={p.id}
                 url={p.url}
                 previewUrl={p.preview_url}
                 width={p.width}
@@ -213,6 +295,7 @@ export function RoundPanel({
                 detections={result.detections.filter((d) => d.photo_id === p.id)}
                 roster={result.roster}
               />
+              </div>
             ) : (
               <div key={p.id} className="flex aspect-video items-center justify-center gap-2 rounded-xl border bg-muted/40 text-sm text-muted-foreground">
                 {p.status === "failed" ? (
@@ -240,19 +323,64 @@ export function RoundPanel({
         </div>
       )}
 
-      {status !== "processing" && (
+      {editable && (
+        <>
+          <ReviewFaces faces={reviewFaces} sheets={sheets} onAnswer={answer} />
+          <UnknownFaces
+            faces={toLookAt.filter((d) => d.decision === "unknown")}
+            sheets={sheets}
+            candidates={result.roster.filter((s) => !checked.has(s.id))}
+            nameOf={(id) => byId.get(faces.get(id) ?? -1)}
+            onName={nameFace}
+          />
+        </>
+      )}
+
+      {status === "confirmed" && (
+        <Button variant="outline" aria-expanded={namesOpen} onClick={() => setNamesOpen(!namesOpen)}>
+          <ChevronDownIcon className={cn("transition-transform", namesOpen && "rotate-180")} />
+          {namesOpen ? "Ẩn danh sách của lượt" : `Xem ai có mặt ở lượt này (${checked.size}/${result.roster.length})`}
+        </Button>
+      )}
+      {(status === "review" || (status === "confirmed" && namesOpen)) && (
         <div className="space-y-3">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm text-muted-foreground">
-              Tích những sinh viên có mặt. Ô <span className="font-medium text-amber-700">viền vàng</span> là AI chưa chắc chắn.
-            </p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex gap-1 rounded-lg bg-muted p-1" role="group" aria-label="Lọc danh sách sinh viên">
+              {(
+                [
+                  ["missing", "Chưa thấy"],
+                  ["seen", "Đã thấy"],
+                  ["all", "Tất cả"],
+                ] as const
+              ).map(([k, label]) => (
+                <button
+                  key={k}
+                  type="button"
+                  aria-pressed={filter === k}
+                  onClick={() => setFilter(k)}
+                  className={cn(
+                    "min-h-8 rounded-md px-3 text-sm font-medium text-muted-foreground transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 pointer-coarse:min-h-11",
+                    filter === k && "bg-card text-foreground shadow-sm",
+                  )}
+                >
+                  {label} <span className="tabular-nums">{result.roster.filter((s) => groups[k](s.id)).length}</span>
+                </button>
+              ))}
+            </div>
             {editable && (
               <div className="flex gap-2">
-                <Button size="sm" variant="outline" onClick={() => setChecked(new Set(proposed))}>
-                  <SparklesIcon /> Theo AI
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setManual(new Map());
+                    setFaces(new Map());
+                  }}
+                >
+                  <SparklesIcon /> Làm lại theo AI
                 </Button>
-                <Button size="sm" variant="outline" onClick={() => setChecked(new Set(result.roster.map((s) => s.id)))}>
-                  <CheckCheckIcon /> Tất cả
+                <Button size="sm" variant="outline" onClick={() => setManual(new Map(result.roster.map((s) => [s.id, true])))}>
+                  <CheckCheckIcon /> Tích hết
                 </Button>
               </div>
             )}
@@ -263,7 +391,12 @@ export function RoundPanel({
               <Input placeholder="Tìm sinh viên" className="pl-9" value={query} onChange={(e) => setQuery(e.target.value)} />
             </div>
           )}
-          <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {roster.length === 0 && (
+            <p className="rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">
+              {query.trim() ? "Không tìm thấy sinh viên." : filter === "missing" ? "Đã thấy tất cả sinh viên của lớp." : "Chưa thấy sinh viên nào."}
+            </p>
+          )}
+          <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 2xl:grid-cols-3">
             {roster.map((s) => {
               const on = checked.has(s.id);
               return (
@@ -272,14 +405,14 @@ export function RoundPanel({
                     className={cn(
                       "flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 text-sm transition-colors",
                       on ? "border-primary/40 bg-accent/50" : "hover:bg-muted/50",
-                      review.has(s.id) && "border-amber-400 bg-amber-50",
+                      open.has(s.id) && "border-amber-400 bg-amber-50",
                       !editable && "cursor-default",
                     )}
                   >
                     <Checkbox checked={on} disabled={!editable} onCheckedChange={(v) => toggle(s.id, v === true)} />
-                    <span className="w-20 shrink-0 font-mono text-xs text-muted-foreground">{s.student_code}</span>
+                    <span className="min-w-15 shrink-0 font-mono text-xs text-muted-foreground">{s.student_code}</span>
                     <span className="min-w-0 flex-1 truncate">{s.full_name}</span>
-                    {review.has(s.id) && <Badge variant="warning">kiểm tra</Badge>}
+                    {open.has(s.id) && <Badge variant="warning">kiểm tra</Badge>}
                     {result.round.round_no > 1 && on && !prev.has(s.id) && <Badge variant="accent">mới</Badge>}
                     {!s.has_face && <Badge variant="secondary">chưa có mặt</Badge>}
                   </label>
@@ -292,8 +425,9 @@ export function RoundPanel({
               <span className="text-sm">
                 <span className="text-lg font-semibold tabular-nums">{checked.size}</span>
                 <span className="text-muted-foreground"> / {result.roster.length} có mặt</span>
+                {open.size > 0 && <span className="block text-xs text-amber-700">Còn {open.size} mặt cần kiểm tra</span>}
               </span>
-              <Button onClick={() => void confirm()} disabled={busy}>
+              <Button onClick={() => void confirm([...checked])} disabled={busy}>
                 {busy ? <Loader2Icon className="animate-spin" /> : <CheckIcon />}
                 Xác nhận lượt {result.round.round_no}
               </Button>

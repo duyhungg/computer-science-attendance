@@ -200,8 +200,16 @@ class RoundResult(BaseModel):
     roster: list[RosterEntry]
 
 
+class FaceDecisionIn(BaseModel):
+    """What the lecturer said about one face: this student, or (null) not who the AI proposed."""
+
+    detection_id: int
+    student_id: int | None
+
+
 class RoundConfirmIn(BaseModel):
     present_student_ids: list[int]
+    faces: list[FaceDecisionIn] = Field(default=[], max_length=1000)
 
 
 class AttendanceRow(BaseModel):

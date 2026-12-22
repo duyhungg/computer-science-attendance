@@ -25,7 +25,6 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ShootOrUpload } from "@/components/ShootOrUpload";
 import { api } from "@/lib/api";
 import { newRound, roundToShoot, uploadWithToast } from "@/lib/classPhotos";
@@ -42,6 +41,8 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [closeOpen, setCloseOpen] = useState(false);
+  // null = the lecturer has not chosen: see showRows.
+  const [rowsOpen, setRowsOpen] = useState<boolean | null>(null);
   // ?camera=1 (from "Điểm danh ngay"): go straight to the camera, on a new round if needed.
   const [cameraRound, setCameraRound] = useState<number | null>(null);
   const wantsCamera = useSearchParams().get("camera") === "1";
@@ -113,6 +114,9 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
   const rounds = sess.rounds ?? [];
   const activeRound = rounds.find((r) => r.id === active);
   const unconfirmed = rounds.filter((r) => r.status !== "confirmed");
+  // While a round waits to be confirmed its own list is on screen; a second one only makes the
+  // page twice as long.
+  const showRows = rowsOpen ?? unconfirmed.length === 0;
   const nameOf = (id: number) => rows.find((r) => r.student_id === id)?.full_name ?? `#${id}`;
   const counts = rows.reduce<Record<string, number>>((acc, r) => {
     acc[r.status] = (acc[r.status] ?? 0) + 1;
@@ -312,35 +316,30 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
         </CardHeader>
         <CardContent className="space-y-4">
           <StatusBar counts={counts} />
-          <div className="relative max-w-sm">
-            <SearchIcon className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input placeholder="Tìm sinh viên" className="pl-9" value={query} onChange={(e) => setQuery(e.target.value)} />
-          </div>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Mã SV</TableHead>
-                <TableHead>Họ tên</TableHead>
-                <TableHead>Giờ vào</TableHead>
-                <TableHead>Trạng thái</TableHead>
-                <TableHead className="text-right">Sửa tay</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {visibleRows.map((r) => (
-                <TableRow key={r.student_id}>
-                  <TableCell className="font-mono text-xs">{r.student_code}</TableCell>
-                  <TableCell>{r.full_name}</TableCell>
-                  <TableCell className="text-muted-foreground">
-                    {r.check_in_at ? `${formatClock(r.check_in_at)} · lượt ${r.first_seen_round_no}` : "–"}
-                  </TableCell>
-                  <TableCell>
-                    <span className="flex items-center gap-1.5">
+          <Button variant="outline" aria-expanded={showRows} onClick={() => setRowsOpen(!showRows)}>
+            <ChevronDownIcon className={cn("transition-transform", showRows && "rotate-180")} />
+            {showRows ? "Ẩn danh sách" : `Xem và sửa ${rows.length} sinh viên`}
+          </Button>
+          {showRows && (
+            <>
+              <div className="relative max-w-sm">
+                <SearchIcon className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Input placeholder="Tìm sinh viên" className="pl-9" value={query} onChange={(e) => setQuery(e.target.value)} />
+              </div>
+              <ul className="divide-y border-y">
+                {visibleRows.map((r) => (
+                  <li key={r.student_id} className="flex items-center gap-3 py-2 text-sm">
+                    <div className="min-w-0 flex-1 sm:flex sm:items-center sm:gap-4">
+                      <p className="truncate font-medium sm:order-2 sm:flex-1">{r.full_name}</p>
+                      <p className="font-mono text-xs text-muted-foreground sm:w-24">{r.student_code}</p>
+                      <p className="text-xs text-muted-foreground sm:order-3 sm:w-28">
+                        {r.check_in_at && `${formatClock(r.check_in_at)} · lượt ${r.first_seen_round_no}`}
+                      </p>
+                    </div>
+                    <span className="flex shrink-0 flex-col items-end gap-0.5 sm:w-36 sm:flex-row sm:items-center sm:gap-1.5">
                       <StatusBadge status={r.status} />
-                      {r.overridden && <span className="text-xs text-muted-foreground">(sửa tay)</span>}
+                      {r.overridden && <span className="text-xs text-muted-foreground">sửa tay</span>}
                     </span>
-                  </TableCell>
-                  <TableCell className="text-right">
                     <select
                       aria-label={`Sửa trạng thái của ${r.full_name}`}
                       value={r.overridden ? r.status : ""}
@@ -353,7 +352,7 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
                           }),
                         )
                       }
-                      className="h-9 rounded-md border border-input bg-card px-2 text-sm shadow-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40 disabled:opacity-50"
+                      className="h-9 w-26 shrink-0 rounded-md border border-input bg-card px-2 text-sm shadow-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40 disabled:opacity-50 pointer-coarse:h-11"
                     >
                       <option value="">Tự động</option>
                       {STATUS_ORDER.map((k) => (
@@ -362,11 +361,11 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
                         </option>
                       ))}
                     </select>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
         </CardContent>
       </Card>
     </>

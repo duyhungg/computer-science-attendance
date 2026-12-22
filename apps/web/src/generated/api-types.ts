@@ -617,6 +617,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/photos/{photo_id}/faces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Photo Faces
+         * @description Every face of the photo cut out, for the lecturer to compare with a name.
+         *
+         *     One JPEG (layout: services/photo_images.py), faces in the order of their detection id.
+         *     Built on request and never stored.
+         */
+        get: operations["photo_faces_api_v1_photos__photo_id__faces_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/rounds/{round_id}/result": {
         parameters: {
             query?: never;
@@ -1419,6 +1442,16 @@ export interface components {
             /** Queue Ahead */
             queue_ahead?: number | null;
         };
+        /**
+         * FaceDecisionIn
+         * @description What the lecturer said about one face: this student, or (null) not who the AI proposed.
+         */
+        FaceDecisionIn: {
+            /** Detection Id */
+            detection_id: number;
+            /** Student Id */
+            student_id: number | null;
+        };
         /** GoogleCodeIn */
         GoogleCodeIn: {
             /** Code */
@@ -1796,6 +1829,11 @@ export interface components {
         RoundConfirmIn: {
             /** Present Student Ids */
             present_student_ids: number[];
+            /**
+             * Faces
+             * @default []
+             */
+            faces: components["schemas"]["FaceDecisionIn"][];
         };
         /** RoundOut */
         RoundOut: {
@@ -3344,6 +3382,37 @@ export interface operations {
             query?: {
                 preview?: boolean;
             };
+            header?: never;
+            path: {
+                photo_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    photo_faces_api_v1_photos__photo_id__faces_get: {
+        parameters: {
+            query?: never;
             header?: never;
             path: {
                 photo_id: number;

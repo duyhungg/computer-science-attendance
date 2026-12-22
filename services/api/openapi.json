@@ -2060,6 +2060,52 @@
     }
    }
   },
+  "/api/v1/photos/{photo_id}/faces": {
+   "get": {
+    "tags": [
+     "lecturer"
+    ],
+    "summary": "Photo Faces",
+    "description": "Every face of the photo cut out, for the lecturer to compare with a name.\n\nOne JPEG (layout: services/photo_images.py), faces in the order of their detection id.\nBuilt on request and never stored.",
+    "operationId": "photo_faces_api_v1_photos__photo_id__faces_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "photo_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Photo Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/rounds/{round_id}/result": {
    "get": {
     "tags": [
@@ -4401,6 +4447,32 @@
     ],
     "title": "EnrollmentStatus"
    },
+   "FaceDecisionIn": {
+    "properties": {
+     "detection_id": {
+      "type": "integer",
+      "title": "Detection Id"
+     },
+     "student_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Student Id"
+     }
+    },
+    "type": "object",
+    "required": [
+     "detection_id",
+     "student_id"
+    ],
+    "title": "FaceDecisionIn",
+    "description": "What the lecturer said about one face: this student, or (null) not who the AI proposed."
+   },
    "GoogleCodeIn": {
     "properties": {
      "code": {
@@ -5473,6 +5545,15 @@
       },
       "type": "array",
       "title": "Present Student Ids"
+     },
+     "faces": {
+      "items": {
+       "$ref": "#/components/schemas/FaceDecisionIn"
+      },
+      "type": "array",
+      "maxItems": 1000,
+      "title": "Faces",
+      "default": []
      }
     },
     "type": "object",

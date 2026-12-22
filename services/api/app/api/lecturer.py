@@ -464,6 +464,19 @@ def photo_image(photo_id: int, db: DB, user: LecturerUser, preview: bool = False
     )
 
 
+@router.get("/photos/{photo_id}/faces")
+def photo_faces(photo_id: int, db: DB, user: LecturerUser) -> Response:
+    """Every face of the photo cut out, for the lecturer to compare with a name.
+
+    One JPEG (layout: services/photo_images.py), faces in the order of their detection id.
+    Built on request and never stored.
+    """
+    photo = _photo_for(db, user, photo_id)
+    return Response(
+        session_service.photo_face_sheet(db, photo), media_type="image/jpeg", headers=_PRIVATE_IMAGE
+    )
+
+
 @router.get("/rounds/{round_id}/result", response_model=RoundResult)
 def round_result(round_id: int, db: DB, user: LecturerUser) -> RoundResult:
     rnd, sess, cls = round_for(db, user, round_id)
@@ -491,4 +504,7 @@ def confirm_round(
     round_id: int, body: RoundConfirmIn, db: DB, user: LecturerUser
 ) -> AttendanceRound:
     rnd, sess, cls = round_for(db, user, round_id)
-    return session_service.confirm_round(db, user, rnd, sess, cls, set(body.present_student_ids))
+    faces = {f.detection_id: f.student_id for f in body.faces}
+    return session_service.confirm_round(
+        db, user, rnd, sess, cls, set(body.present_student_ids), faces
+    )

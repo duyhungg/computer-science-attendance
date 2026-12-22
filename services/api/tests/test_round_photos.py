@@ -8,7 +8,14 @@ from PIL import Image
 from sqlalchemy import select
 
 from app.core.db import get_sessionmaker
-from app.models import AttendanceRound, SessionPhoto
+from app.models import (
+    AttendanceRound,
+    AuditLog,
+    Detection,
+    FaceProfile,
+    RoundMark,
+    SessionPhoto,
+)
 from app.services import recognition
 from app.services.photo_images import PREVIEW_MAX_SIDE, face_sheet, preview_key
 from app.storage import get_storage
@@ -146,6 +153,73 @@ def test_preview_is_small_private_and_deleted_with_the_photo(client, admin_heade
     assert recognition.cleanup_expired()["photos"] == 1
     root = get_storage().root  # type: ignore[attr-defined]
     assert not (root / key).exists() and not (root / preview_key(key)).exists()
+
+
+def test_lecturer_names_and_rejects_faces(client, admin_headers) -> None:
+    class_id, gv = setup_class(client, admin_headers)
+    ids = {
+        s["student_code"]: s["id"]
+        for s in client.get(f"{API}/classes/{class_id}/roster", headers=gv).json()
+    }
+    s1, s2 = ids["SV001"], ids["SV002"]
+    enroll(client, 1, RED)
+    round_id = open_round(client, gv, class_id)
+    upload(client, gv, round_id, [RED, GREEN, BLUE])
+    db = get_sessionmaker()()
+    red, green, blue = db.scalars(select(Detection).order_by(Detection.id))
+    red.decision = "review"  # as if the score had landed between the thresholds
+    red_id, green_id, blue_id = red.id, green.id, blue.id
+    db.commit()
+    db.close()
+
+    def confirm(present: list[int], faces: list[tuple[int, int | None]]):
+        body = {
+            "present_student_ids": present,
+            "faces": [{"detection_id": d, "student_id": s} for d, s in faces],
+        }
+        return client.post(f"{API}/rounds/{round_id}/confirm", headers=gv, json=body)
+
+    assert confirm([s2], [(999, s2)]).status_code == 400  # not a face of this round
+    assert confirm([s1], [(green_id, s2)]).status_code == 400  # named but not present
+    assert confirm([s2], [(green_id, s2), (blue_id, s2)]).status_code == 400  # two faces
+
+    # Student 1 is there, but the proposed face is somebody else; green is student 2.
+    r = confirm([s1, s2], [(red_id, None), (green_id, s2)])
+    assert r.status_code == 200, r.text
+    db = get_sessionmaker()()
+    marks = {m.student_id: m for m in db.scalars(select(RoundMark))}
+    assert marks[s1].seen and marks[s1].detection_id is None and marks[s1].method == "manual"
+    assert marks[s2].seen and marks[s2].detection_id == green_id and marks[s2].method == "manual"
+    faces = {d.id: d for d in db.scalars(select(Detection))}
+    assert faces[red_id].decision == "unknown" and faces[red_id].embedding is not None
+    assert faces[green_id].decision == "matched" and faces[green_id].embedding is None
+    assert faces[blue_id].decision == "unknown"
+    # Neither the rejected face nor the named one goes into a profile.
+    assert all(p.source == "enroll" for p in db.scalars(select(FaceProfile)))
+    log = db.scalars(select(AuditLog).where(AuditLog.action == "confirm")).one()
+    assert log.after["faces"] == [  # type: ignore[index]
+        {"detection": red_id, "student": None},
+        {"detection": green_id, "student": s2},
+    ]
+    db.close()
+
+
+def test_face_sheet_is_for_the_class_lecturer_only(client, admin_headers) -> None:
+    class_id, gv = setup_class(client, admin_headers)
+    round_id = open_round(client, gv, class_id)
+    upload(client, gv, round_id, [RED, GREEN])
+    photo = client.get(f"{API}/rounds/{round_id}/result", headers=gv).json()["photos"][0]
+    url = f"{API}/photos/{photo['id']}/faces"
+    r = client.get(url, headers=gv)
+    assert r.status_code == 200 and r.headers["content-type"] == "image/jpeg"
+    assert Image.open(io.BytesIO(r.content)).size == (1024, 128)
+    client.post(
+        f"{API}/admin/users",
+        headers=admin_headers,
+        json={"email": "gv2@school.edu", "full_name": "Cô B", "role": "lecturer"},
+    )
+    for who in ("gv2@school.edu", "sv1@school.edu"):
+        assert client.get(url, headers=login(client, who)).status_code == 403
 
 
 def test_face_sheet_has_one_tile_per_face() -> None:
