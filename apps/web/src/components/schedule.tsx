@@ -257,7 +257,7 @@ function AddSlotForm({ classId, onDone }: { classId: string; onDone: () => void 
                 aria-pressed={on}
                 onClick={() => setDays(on ? days.filter((d) => d !== i) : [...days, i].sort())}
                 className={cn(
-                  "h-9 min-w-14 rounded-md border px-3 text-sm font-medium transition-colors",
+                  "h-9 pointer-coarse:h-11 min-w-14 rounded-md border px-3 text-sm font-medium transition-colors",
                   on ? "border-primary bg-primary text-primary-foreground" : "hover:bg-accent",
                 )}
               >
@@ -454,18 +454,23 @@ function MeetingDetail({ o, now }: { o: Occurrence; now: number }) {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>MSSV</TableHead>
+                <TableHead className="hidden sm:table-cell">MSSV</TableHead>
                 <TableHead>Họ tên</TableHead>
                 <TableHead>Trạng thái</TableHead>
-                <TableHead className="text-right">Giờ vào</TableHead>
+                <TableHead className="hidden text-right sm:table-cell">Giờ vào</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {shown.map((r) => (
                 <TableRow key={r.student_id}>
-                  <TableCell className="font-mono text-xs">{r.student_code}</TableCell>
-                  <TableCell>
+                  <TableCell className="hidden font-mono text-xs sm:table-cell">{r.student_code}</TableCell>
+                  <TableCell className="whitespace-normal">
                     {r.full_name}
+                    <p className="text-xs text-muted-foreground sm:hidden">
+                      <span className="font-mono">{r.student_code}</span>
+                      {r.check_in_at && ` · ${formatClock(r.check_in_at)}`}
+                      {r.first_seen_round_no && ` · lượt ${r.first_seen_round_no}`}
+                    </p>
                     {r.note && <p className="text-xs text-muted-foreground">{r.note}</p>}
                   </TableCell>
                   <TableCell>
@@ -474,7 +479,7 @@ function MeetingDetail({ o, now }: { o: Occurrence; now: number }) {
                       {r.overridden && <span className="text-xs text-muted-foreground">sửa tay</span>}
                     </div>
                   </TableCell>
-                  <TableCell className="text-right text-xs tabular-nums">
+                  <TableCell className="hidden text-right text-xs tabular-nums sm:table-cell">
                     {r.check_in_at ? formatClock(r.check_in_at) : "—"}
                     {r.first_seen_round_no && <span className="text-muted-foreground"> · lượt {r.first_seen_round_no}</span>}
                   </TableCell>

@@ -157,6 +157,16 @@ function CreateUserForm({ onClose, onCreated }: { onClose: () => void; onCreated
 
 const PAGE = 50;
 
+function AccountState({ user: u }: { user: AdminUser }) {
+  return (
+    <div className="flex flex-wrap gap-1">
+      {u.is_active ? <Badge variant="success">Hoạt động</Badge> : <Badge variant="danger">Đã khoá</Badge>}
+      {u.google_linked && <Badge variant="secondary">Google</Badge>}
+      {!u.google_linked && u.is_active && <Badge variant="warning">Chưa đăng nhập</Badge>}
+    </div>
+  );
+}
+
 export function UsersTab({ meId }: { meId: number }) {
   const [q, setQ] = useState("");
   const [role, setRole] = useState<string>("");
@@ -213,9 +223,9 @@ export function UsersTab({ meId }: { meId: number }) {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <SearchBox value={q} onChange={setQ} placeholder="Email, họ tên hoặc MSSV" />
-          <div className="flex gap-1">
+          <div className="flex flex-wrap gap-1">
             {["", "lecturer", "student", "admin"].map((r) => (
-              <Button key={r || "all"} size="sm" variant={role === r ? "secondary" : "ghost"} onClick={() => setRole(r)}>
+              <Button key={r || "all"} size="sm" className="px-2.5" variant={role === r ? "secondary" : "ghost"} onClick={() => setRole(r)}>
                 {r ? ROLE_LABEL[r] : "Tất cả"}
               </Button>
             ))}
@@ -231,27 +241,30 @@ export function UsersTab({ meId }: { meId: number }) {
               <TableHeader>
                 <TableRow>
                   <TableHead>Họ tên</TableHead>
-                  <TableHead>Email</TableHead>
-                  <TableHead>Vai trò</TableHead>
-                  <TableHead>Trạng thái</TableHead>
+                  <TableHead className="hidden md:table-cell">Email</TableHead>
+                  <TableHead className="hidden md:table-cell">Vai trò</TableHead>
+                  <TableHead className="hidden md:table-cell">Trạng thái</TableHead>
                   <TableHead className="w-10" />
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {page.items.map((u) => (
                   <TableRow key={u.id} className={cn(!u.is_active && "opacity-60")}>
-                    <TableCell>
+                    <TableCell className="whitespace-normal">
                       <div className="font-medium">{u.full_name}</div>
                       {u.student_code && <div className="font-mono text-xs text-muted-foreground">{u.student_code}</div>}
-                    </TableCell>
-                    <TableCell className="max-w-56 truncate">{u.email}</TableCell>
-                    <TableCell>{ROLE_LABEL[u.role] ?? u.role}</TableCell>
-                    <TableCell>
-                      <div className="flex flex-wrap gap-1">
-                        {u.is_active ? <Badge variant="success">Hoạt động</Badge> : <Badge variant="danger">Đã khoá</Badge>}
-                        {u.google_linked && <Badge variant="secondary">Google</Badge>}
-                        {!u.google_linked && u.is_active && <Badge variant="warning">Chưa đăng nhập</Badge>}
+                      {/* On a phone the other columns fold in here. */}
+                      <div className="mt-1 space-y-1.5 md:hidden">
+                        <div className="text-xs break-all text-muted-foreground">
+                          {ROLE_LABEL[u.role] ?? u.role} · {u.email}
+                        </div>
+                        <AccountState user={u} />
                       </div>
+                    </TableCell>
+                    <TableCell className="hidden max-w-56 truncate md:table-cell">{u.email}</TableCell>
+                    <TableCell className="hidden md:table-cell">{ROLE_LABEL[u.role] ?? u.role}</TableCell>
+                    <TableCell className="hidden md:table-cell">
+                      <AccountState user={u} />
                     </TableCell>
                     <TableCell>
                       <DropdownMenu modal={false}>
@@ -377,24 +390,30 @@ export function ClassesTab() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Lớp</TableHead>
-                  <TableHead>Học kỳ</TableHead>
-                  <TableHead className="text-right">Sinh viên</TableHead>
+                  <TableHead className="hidden md:table-cell">Học kỳ</TableHead>
+                  <TableHead className="hidden text-right md:table-cell">Sinh viên</TableHead>
                   <TableHead>Giảng viên</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {items.map((c) => (
                   <TableRow key={c.id}>
-                    <TableCell>
+                    <TableCell className="whitespace-normal">
                       <div className="font-medium">{c.name}</div>
-                      <div className="text-xs text-muted-foreground">{c.course_code}</div>
+                      <div className="text-xs text-muted-foreground">
+                        {c.course_code}
+                        <span className="md:hidden">
+                          {" "}
+                          · {c.semester} · {c.students} sinh viên
+                        </span>
+                      </div>
                     </TableCell>
-                    <TableCell>{c.semester}</TableCell>
-                    <TableCell className="text-right tabular-nums">{c.students}</TableCell>
+                    <TableCell className="hidden md:table-cell">{c.semester}</TableCell>
+                    <TableCell className="hidden text-right tabular-nums md:table-cell">{c.students}</TableCell>
                     <TableCell>
                       <select
                         aria-label={`Giảng viên của ${c.name}`}
-                        className="h-9 w-full min-w-40 rounded-md border border-input bg-transparent px-2 text-sm shadow-xs focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+                        className="h-9 pointer-coarse:h-11 w-full min-w-36 rounded-md border border-input bg-transparent px-2 text-sm shadow-xs focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
                         value={c.lecturer_id}
                         onChange={(e) => void move(c, Number(e.target.value))}
                       >
@@ -426,7 +445,10 @@ const ACTION_LABEL: Record<string, string> = {
   delete: "Xoá",
   enroll: "Thêm vào lớp",
   override: "Sửa điểm danh",
+  open: "Mở buổi / lượt",
+  confirm: "Xác nhận lượt",
   close: "Chốt buổi",
+  suggestion: "Duyệt đề xuất bổ sung",
   resolve_appeal: "Xử lý khiếu nại",
   appeal: "Gửi khiếu nại",
   reset_password: "Đặt lại mật khẩu",
@@ -487,7 +509,7 @@ export function AuditTab() {
         <CardDescription>Mọi thay đổi điểm danh, tài khoản và lớp học: ai làm, lúc nào, trước và sau.</CardDescription>
         <select
           aria-label="Lọc theo hành động"
-          className="h-9 w-full max-w-xs rounded-md border border-input bg-transparent px-2 text-sm shadow-xs"
+          className="h-9 pointer-coarse:h-11 w-full max-w-xs rounded-md border border-input bg-transparent px-2 text-sm shadow-xs"
           value={action}
           onChange={(e) => setAction(e.target.value)}
         >
@@ -507,22 +529,25 @@ export function AuditTab() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Thời gian</TableHead>
-                  <TableHead>Người thực hiện</TableHead>
+                  <TableHead className="hidden md:table-cell">Thời gian</TableHead>
+                  <TableHead className="hidden md:table-cell">Người thực hiện</TableHead>
                   <TableHead>Hành động</TableHead>
-                  <TableHead>Đối tượng</TableHead>
+                  <TableHead className="hidden md:table-cell">Đối tượng</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {items.map((e) => (
                   <TableRow key={e.id} className="align-top">
-                    <TableCell className="text-xs whitespace-nowrap tabular-nums">{formatTime(e.at)}</TableCell>
-                    <TableCell>{e.actor_name ?? "Hệ thống"}</TableCell>
-                    <TableCell>
+                    <TableCell className="hidden text-xs whitespace-nowrap tabular-nums md:table-cell">{formatTime(e.at)}</TableCell>
+                    <TableCell className="hidden md:table-cell">{e.actor_name ?? "Hệ thống"}</TableCell>
+                    <TableCell className="whitespace-normal">
                       <div>{ACTION_LABEL[e.action] ?? e.action}</div>
+                      <div className="text-xs break-words text-muted-foreground md:hidden">
+                        {formatTime(e.at)} · {e.actor_name ?? "Hệ thống"} · {e.entity} #{e.entity_id}
+                      </div>
                       <Detail e={e} />
                     </TableCell>
-                    <TableCell className="font-mono text-xs">
+                    <TableCell className="hidden font-mono text-xs md:table-cell">
                       {e.entity} #{e.entity_id}
                     </TableCell>
                   </TableRow>

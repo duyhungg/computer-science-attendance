@@ -227,7 +227,7 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
                 key={r.id}
                 onClick={() => setActive(r.id)}
                 className={cn(
-                  "flex shrink-0 items-center gap-2 rounded-lg border px-3 py-2 text-sm transition-all",
+                  "flex shrink-0 items-center gap-2 rounded-lg border px-3 py-2 text-sm transition-all pointer-coarse:min-h-11",
                   active === r.id ? "border-primary bg-accent text-accent-foreground shadow-sm" : "hover:bg-muted/60",
                 )}
               >

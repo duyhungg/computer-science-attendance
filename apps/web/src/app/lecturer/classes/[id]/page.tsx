@@ -303,12 +303,12 @@ function ClassDetail({ classId, initialTab }: { classId: string; initialTab: str
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Mã SV</TableHead>
+                    <TableHead className="hidden sm:table-cell">Mã SV</TableHead>
                     <TableHead>Họ tên</TableHead>
                     <TableHead className="text-right">Có mặt</TableHead>
                     <TableHead className="text-right">Trễ</TableHead>
                     <TableHead className="text-right">Vắng</TableHead>
-                    <TableHead className="text-right">Khuôn mặt</TableHead>
+                    <TableHead className="hidden text-right sm:table-cell">Khuôn mặt</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -316,12 +316,18 @@ function ClassDetail({ classId, initialTab }: { classId: string; initialTab: str
                     const c = perStudent.get(r.id);
                     return (
                       <TableRow key={r.id}>
-                        <TableCell className="font-mono text-xs">{r.student_code}</TableCell>
-                        <TableCell>{r.full_name}</TableCell>
+                        <TableCell className="hidden font-mono text-xs sm:table-cell">{r.student_code}</TableCell>
+                        <TableCell className="whitespace-normal">
+                          {r.full_name}
+                          <p className="text-xs text-muted-foreground sm:hidden">
+                            <span className="font-mono">{r.student_code}</span>
+                            {!r.has_face && <span className="text-amber-700"> · chưa đăng ký mặt</span>}
+                          </p>
+                        </TableCell>
                         <TableCell className="text-right tabular-nums">{c?.present ?? 0}</TableCell>
                         <TableCell className="text-right tabular-nums">{c?.late ?? 0}</TableCell>
                         <TableCell className="text-right font-medium tabular-nums">{c?.absent ?? 0}</TableCell>
-                        <TableCell className="text-right">
+                        <TableCell className="hidden text-right sm:table-cell">
                           {r.has_face ? (
                             <Badge variant="success">Đã đăng ký</Badge>
                           ) : (

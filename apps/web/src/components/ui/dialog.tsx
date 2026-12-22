@@ -28,7 +28,7 @@ function DialogContent({
       >
         {children}
         {showCloseButton && (
-          <DialogPrimitive.Close className="absolute top-4 right-4 rounded-md p-1 opacity-70 transition-opacity hover:opacity-100 focus:ring-2 focus:ring-ring focus:outline-none">
+          <DialogPrimitive.Close className="absolute top-4 right-4 rounded-md p-1 pointer-coarse:top-1.5 pointer-coarse:right-1.5 pointer-coarse:p-3.5 opacity-70 transition-opacity hover:opacity-100 focus:ring-2 focus:ring-ring focus:outline-none">
             <XIcon className="size-4" />
             <span className="sr-only">Đóng</span>
           </DialogPrimitive.Close>

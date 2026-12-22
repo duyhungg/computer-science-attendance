@@ -27,7 +27,7 @@ export function PageHeader({
     <div className="space-y-3">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0 flex-1 border-b-[3px] border-[#c9d4de]">
-          {eyebrow && <div className="mb-1.5 text-sm font-medium text-muted-foreground">{eyebrow}</div>}
+          {eyebrow && <div className="mb-1.5 text-sm pointer-coarse:[&_a]:min-h-11 font-medium text-muted-foreground">{eyebrow}</div>}
           <div className="relative -mb-[3px] inline-flex max-w-full">
             <span aria-hidden className={cn("absolute inset-y-0 -right-3 left-0 bg-[#5f7385]", slant)} />
             <h1

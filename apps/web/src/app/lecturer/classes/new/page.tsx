@@ -94,7 +94,7 @@ function NewClass({ me }: { me: Me }) {
                   id="lecturer"
                   value={lecturerId}
                   onChange={(e) => setLecturerId(e.target.value)}
-                  className="h-9 w-full rounded-md border bg-transparent px-3 text-sm shadow-xs"
+                  className="h-9 pointer-coarse:h-11 w-full rounded-md border bg-transparent px-3 text-sm shadow-xs"
                 >
                   <option value="">Tôi (quản trị) phụ trách</option>
                   {lecturers.map((u) => (
