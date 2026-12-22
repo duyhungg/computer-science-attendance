@@ -32,13 +32,21 @@ function cameraError(err: unknown): string {
   return "Không mở được camera.";
 }
 
-type CameraOptions = { facing: Facing; max: number; onCapture: (files: File[]) => void; title: string; hint?: string };
+type CameraOptions = {
+  facing: Facing;
+  max: number;
+  /** Fewer shots than this: remind the user to take another one. They may still finish. */
+  recommended?: number;
+  onCapture: (files: File[]) => void;
+  title: string;
+  hint?: string;
+};
 
 /**
  * Opens the camera from any control: with a live camera a viewfinder that can take several
  * shots in a row, otherwise (old browser, HTTP) the phone's own camera app. Render `element`.
  */
-export function useCameraCapture({ facing, max, onCapture, title, hint }: CameraOptions) {
+export function useCameraCapture({ facing, max, recommended, onCapture, title, hint }: CameraOptions) {
   const [open, setOpen] = useState(false);
   const native = useRef<HTMLInputElement>(null);
   const start = useCallback(() => (liveCameraSupported() ? setOpen(true) : native.current?.click()), []);
@@ -61,6 +69,7 @@ export function useCameraCapture({ facing, max, onCapture, title, hint }: Camera
         <CameraDialog
           facing={facing}
           max={max}
+          recommended={recommended}
           title={title}
           hint={hint}
           onClose={() => setOpen(false)}
@@ -106,6 +115,7 @@ export function CameraButton({
 function CameraDialog({
   facing: initialFacing,
   max,
+  recommended = 0,
   title,
   hint,
   onClose,
@@ -114,6 +124,7 @@ function CameraDialog({
 }: {
   facing: Facing;
   max: number;
+  recommended?: number;
   title: string;
   hint?: string;
   onClose: () => void;
@@ -268,6 +279,11 @@ function CameraDialog({
             <CheckIcon /> Xong{shots.length ? ` (${shots.length})` : ""}
           </Button>
         </div>
+        {shots.length > 0 && shots.length < recommended && (
+          <p className="text-center text-sm font-medium text-amber-700">
+            Chụp thêm {recommended - shots.length} ảnh từ góc khác để nhận ra nhiều người hơn.
+          </p>
+        )}
         {full && <p className="text-center text-xs text-muted-foreground">Đã đủ {max} ảnh. Bấm Xong để dùng.</p>}
       </DialogContent>
     </Dialog>

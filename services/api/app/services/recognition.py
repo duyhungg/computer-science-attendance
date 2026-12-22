@@ -274,7 +274,7 @@ def enroll_faces(db: Session, student_id: int, images: list[bytes]) -> tuple[int
     # All selfies must belong to the same person.
     ref = embeddings[0][0]
     for i, (e, _) in enumerate(embeddings[1:], start=2):
-        if float(e @ ref) < th.low:
+        if float(e @ ref) < get_settings().match_single_min:
             return 0, eng.model_version, [f"Ảnh {i}: có vẻ không cùng một người với ảnh 1"]
 
     db.execute(
@@ -391,7 +391,7 @@ def _rematch(db: Session, student_id: int) -> None:
             )
         )
     )
-    low = thresholds().low
+    low = get_settings().match_single_min
     best_per_round: dict[int, tuple[Detection, float]] = {}
     for det, round_id in rows:
         if round_id in already_seen:  # nothing to add: the student already counts there

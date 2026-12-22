@@ -31,7 +31,7 @@ class MatchThresholds:
     min_gap = 0 turns the gap rule off."""
 
     high: float = 0.55
-    low: float = 0.40
+    low: float = 0.35
     min_quality: float = 0.5
     gap_score: float = 0.45
     min_gap: float = 0.0

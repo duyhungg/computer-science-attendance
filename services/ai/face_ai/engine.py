@@ -46,7 +46,13 @@ class FaceEngine(Protocol):
         ...
 
 
-def load_image(data: bytes, max_side: int = 2560) -> Image.Image:
+# Class photos keep their full size: the detector shrinks its own input, but every face is cut
+# from this image for recognition, and shrinking it first blurs the back rows (ADR 0008). The cap
+# only guards the worker's memory against 48-megapixel phones.
+CLASS_PHOTO_MAX_SIDE = 6000
+
+
+def load_image(data: bytes, max_side: int = CLASS_PHOTO_MAX_SIDE) -> Image.Image:
     """Decode bytes, apply EXIF orientation and cap the longest side."""
     img = Image.open(io.BytesIO(data))
     img = ImageOps.exif_transpose(img).convert("RGB")

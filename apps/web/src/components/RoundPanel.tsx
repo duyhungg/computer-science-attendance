@@ -1,6 +1,6 @@
 "use client";
 
-import { CameraIcon, CheckCheckIcon, CheckIcon, ChevronDownIcon, ImagePlusIcon, ImageUpIcon, Loader2Icon, SearchIcon, SparklesIcon } from "lucide-react";
+import { CameraIcon, CheckCheckIcon, CheckIcon, ChevronDownIcon, ImagePlusIcon, ImageUpIcon, LightbulbIcon, Loader2Icon, SearchIcon, SparklesIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ErrorAlert } from "@/components/app";
@@ -9,6 +9,7 @@ import { ReviewFaces, UnknownFaces, matchesQuery, type ReviewFace } from "@/comp
 import { useFaceSheets } from "@/components/FaceTile";
 import { PhotoWithBoxes } from "@/components/PhotoWithBoxes";
 import { ShootOrUpload } from "@/components/ShootOrUpload";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -91,6 +92,7 @@ export function RoundPanel({
   const camera = useCameraCapture({
     facing: "environment",
     max: 10,
+    recommended: 2,
     onCapture: (files) => void upload(files),
     title: `Chụp ảnh lớp · Lượt ${round.round_no}`,
     hint: "Nên chụp ít nhất 2 ảnh từ góc khác nhau, lớp đông thì 3–4 ảnh chồng lên nhau: ai có mặt trong 2 ảnh dễ được nhận ra hơn. Chụp xong bấm Xong.",
@@ -321,6 +323,19 @@ export function RoundPanel({
             </span>
           ))}
         </div>
+      )}
+
+      {canUpload && !uploading && status === "review" && result.photos.length === 1 && (
+        <Alert>
+          <LightbulbIcon />
+          <AlertTitle>Mới có 1 ảnh</AlertTitle>
+          <AlertDescription className="space-y-2">
+            <p>Thêm 1 ảnh từ góc khác, chụp trùm lên những bạn đã có trong ảnh này: hệ thống nhận ra nhiều người hơn hẳn.</p>
+            <Button size="sm" onClick={camera.start}>
+              <CameraIcon /> Chụp thêm 1 ảnh
+            </Button>
+          </AlertDescription>
+        </Alert>
       )}
 
       {editable && (

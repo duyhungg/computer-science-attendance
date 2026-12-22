@@ -9,7 +9,7 @@ Layout (keep it OUTSIDE git, see .gitignore):
 
 No consented real photos yet? `python eval/synthetic.py` builds a synthetic set (DigiFace-1M).
 
-Run:  python eval/run.py --engine insightface --high 0.55 --low 0.40
+Run:  python eval/run.py --engine insightface --high 0.55 --low 0.35
 Prints recall, wrong-identity rate (most important), review rate and time per photo.
 Paste the output into the PR description when changing services/ai.
 """
@@ -32,7 +32,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--engine", default="insightface")
     ap.add_argument("--high", type=float, default=0.55)
-    ap.add_argument("--low", type=float, default=0.40)
+    ap.add_argument("--low", type=float, default=0.35)
     ap.add_argument("--min-quality", type=float, default=0.5)
     ap.add_argument("--gap-score", type=float, default=0.45)
     ap.add_argument("--gap", type=float, default=0.12, help="gap rule (ADR 0007), 0 = off")

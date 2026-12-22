@@ -136,6 +136,46 @@ def test_pad_to_shrink_centres_image_and_reports_offset() -> None:
     assert canvas.getpixel((ox - 1, oy)) == (128, 128, 128)
 
 
+def test_close_face_retry_reports_boxes_in_the_original_photo() -> None:
+    from PIL import Image
+
+    from face_ai.insightface_engine import RETRY_MAX_SIDE, InsightFaceEngine
+
+    seen: list[tuple[int, int]] = []
+
+    class Found:
+        # A face over the whole shrunk photo, which sits in the middle of the canvas.
+        bbox = np.array([960.0, 720.0, 2240.0, 1680.0])
+        det_score = 0.9
+        kps = None
+        normed_embedding = vec(1)
+
+    eng = InsightFaceEngine.__new__(InsightFaceEngine)  # no model needed
+    eng._faces = lambda bgr, size: (
+        seen.append(bgr.shape[:2]) or ([] if len(seen) == 1 else [Found()])
+    )  # type: ignore[method-assign,func-returns-value]
+    faces = eng.analyze(Image.new("RGB", (5120, 3840)))
+    assert seen == [(3840, 5120), (2400, 3200)]  # the retry works on RETRY_MAX_SIDE x 2.5
+    assert RETRY_MAX_SIDE == 1280
+    assert faces[0].bbox == (0, 0, 5120, 3840)
+
+
+def test_class_photos_are_not_shrunk_but_capped() -> None:
+    import io
+
+    from PIL import Image
+
+    from face_ai.engine import CLASS_PHOTO_MAX_SIDE, load_image
+
+    def size(w: int, h: int) -> tuple[int, int]:
+        buf = io.BytesIO()
+        Image.new("RGB", (w, h)).save(buf, format="JPEG")
+        return load_image(buf.getvalue()).size
+
+    assert size(4032, 3024) == (4032, 3024)
+    assert max(size(8000, 6000)) == CLASS_PHOTO_MAX_SIDE
+
+
 # ---- gap rule (ADR 0007)
 
 GAP = MatchThresholds(high=0.8, low=0.4, min_quality=0.5, gap_score=0.45, min_gap=0.12)

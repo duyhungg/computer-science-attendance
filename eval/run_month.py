@@ -400,7 +400,7 @@ def main() -> None:
     ap.add_argument("--data", type=Path, required=True)
     ap.add_argument("--engine", default="insightface")
     ap.add_argument("--high", type=float, default=0.55)
-    ap.add_argument("--low", type=float, default=0.40)
+    ap.add_argument("--low", type=float, default=0.35)
     ap.add_argument("--min-quality", type=float, default=0.5)
     ap.add_argument("--gap-score", type=float, default=0.45)
     ap.add_argument("--gap", type=float, default=0.12, help="gap rule, 0 = off")

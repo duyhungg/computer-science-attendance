@@ -6,8 +6,8 @@ import type { SessionOut } from "@/lib/types";
 
 /** The server refuses larger files (MAX_UPLOAD_MB). */
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
-/** The server reads class photos at most this many px on the long side (face_ai load_image). */
-const CLASS_PHOTO_MAX_SIDE = 2560;
+/** Long side of a photo that has to be shrunk: every face is cut from it, so keep it large. */
+const CLASS_PHOTO_MAX_SIDE = 4000;
 
 /**
  * Class photos go up untouched: re-encoding them in the browser costs a little recognition
