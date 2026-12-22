@@ -17,6 +17,7 @@ from sqlalchemy import delete, func, select, text
 from app.core.db import Base, get_sessionmaker
 from app.models import Class, ClassSession, EnrollmentJob, Role, SessionPhoto, Student, User
 from app.services.audit import audit
+from app.services.photo_images import preview_key
 from app.storage import get_storage
 
 
@@ -80,6 +81,7 @@ def reset_data(confirm: bool) -> dict[str, int]:
             return counts
 
         keys = [k for k in db.scalars(select(SessionPhoto.storage_key)) if k]
+        previews = [preview_key(k) for k in keys]
         for job_keys in db.scalars(select(EnrollmentJob.storage_keys)):
             keys.extend(job_keys or [])
         # Every table but users. No CASCADE: a table missing from this list makes TRUNCATE
@@ -99,6 +101,11 @@ def reset_data(confirm: bool) -> dict[str, int]:
         except Exception:  # noqa: BLE001 - keep going; report how many are left
             failed += 1
     counts["files_deleted"] = len(keys) - failed
+    for key in previews:  # not counted: an older photo has none
+        try:
+            storage.delete(key)
+        except Exception:  # noqa: BLE001
+            failed += 1
     print(f"Deleted. Files removed: {counts['files_deleted']}, could not remove: {failed}")
     return counts
 

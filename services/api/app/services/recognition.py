@@ -27,6 +27,7 @@ from app.models import (
     SuggestionStatus,
 )
 from app.queue import BACKGROUND_QUEUE, enqueue
+from app.services.photo_images import preview_jpeg, preview_key, stored_keys
 from app.storage import Storage, get_storage
 from face_ai import (
     Decision,
@@ -36,7 +37,7 @@ from face_ai import (
     model_version_for,
     score_against,
 )
-from face_ai.engine import load_image
+from face_ai.engine import FaceEngine, load_image
 
 
 def thresholds() -> MatchThresholds:
@@ -50,7 +51,7 @@ def thresholds() -> MatchThresholds:
     )
 
 
-def engine():  # type: ignore[no-untyped-def]
+def engine() -> FaceEngine:
     """Load the face model. Only the worker should call this (it costs ~700 MB RAM)."""
     return get_engine(get_settings().face_engine)
 
@@ -96,14 +97,29 @@ def class_gallery(db: Session, class_id: int, model_version: str) -> dict[int, n
 def process_round(round_id: int) -> None:
     """Detect faces in new photos of a round, then (re)match all faces of the round.
 
-    If anything outside the per-photo loop fails (database, model), the round's pending
+    Photos are taken one at a time, each in its own transaction that locks that photo only.
+    Detection takes seconds, and a lock on the round for that long would block every upload to
+    it. Jobs of the same round share its photos, so several workers finish a round sooner.
+
+    If anything outside detection itself fails (database, model), the round's pending
     photos are marked failed and the round goes to review, so the lecturer is never left
     waiting on a round stuck in "processing"; the error is re-raised for the queue log.
     """
     db = get_sessionmaker()()
     try:
-        _process_round(db, round_id)
-        db.commit()
+        rnd = db.get(AttendanceRound, round_id)
+        if rnd is None or rnd.status == RoundStatus.CONFIRMED:
+            return
+        eng = engine()
+        photo = _claim_photo(db, round_id)
+        while True:
+            if photo is not None:
+                _detect_faces(db, eng, photo)
+            _match_round(db, round_id, eng.model_version)
+            db.commit()
+            photo = _claim_photo(db, round_id)
+            if photo is None:
+                break
     except Exception:
         db.rollback()
         _mark_round_failed(db, round_id)
@@ -112,64 +128,95 @@ def process_round(round_id: int) -> None:
         db.close()
 
 
-def _mark_round_failed(db: Session, round_id: int) -> None:
-    rnd = db.get(AttendanceRound, round_id)
-    if rnd is None or rnd.status == RoundStatus.CONFIRMED:
-        return
-    for photo in db.scalars(
-        select(SessionPhoto).where(
-            SessionPhoto.round_id == round_id, SessionPhoto.status == PhotoStatus.PENDING
+def _claim_photo(db: Session, round_id: int) -> SessionPhoto | None:
+    """Lock the next pending photo that no other worker is on. If this worker dies, the lock
+    goes with its connection and the photo is still pending."""
+    db.expire_all()  # other workers may have changed what this session read before
+    return db.scalar(
+        select(SessionPhoto)
+        .where(SessionPhoto.round_id == round_id, SessionPhoto.status == PhotoStatus.PENDING)
+        .order_by(SessionPhoto.id)
+        .limit(1)
+        .with_for_update(skip_locked=True)
+    )
+
+
+def _lock_round(db: Session, round_id: int) -> AttendanceRound | None:
+    return db.get(AttendanceRound, round_id, with_for_update=True, populate_existing=True)
+
+
+def _has_pending(db: Session, round_id: int) -> bool:
+    return (
+        db.scalar(
+            select(SessionPhoto.id)
+            .where(SessionPhoto.round_id == round_id, SessionPhoto.status == PhotoStatus.PENDING)
+            .limit(1)
         )
+        is not None
+    )
+
+
+def _mark_round_failed(db: Session, round_id: int) -> None:
+    rnd = _lock_round(db, round_id)
+    if rnd is None or rnd.status == RoundStatus.CONFIRMED:
+        db.rollback()
+        return
+    # Photos another worker is on are left to it: it finishes the round.
+    for photo in db.scalars(
+        select(SessionPhoto)
+        .where(SessionPhoto.round_id == round_id, SessionPhoto.status == PhotoStatus.PENDING)
+        .with_for_update(skip_locked=True)
     ):
         photo.status = PhotoStatus.FAILED
         photo.error = "ProcessingError"
         photo.processed_at = datetime.now(UTC)
-    rnd.status = RoundStatus.REVIEW
+    db.flush()
+    if not _has_pending(db, round_id):
+        rnd.status = RoundStatus.REVIEW
     db.commit()
 
 
-def _process_round(db: Session, round_id: int) -> None:
-    # Row lock: two uploads to the same round enqueue two jobs; with several workers they
-    # must not detect the same pending photo twice.
-    rnd = db.get(AttendanceRound, round_id, with_for_update=True)
+def _detect_faces(db: Session, eng: FaceEngine, photo: SessionPhoto) -> None:
+    storage = get_storage()
+    try:
+        assert photo.storage_key is not None
+        img = load_image(storage.get(photo.storage_key))
+        photo.width, photo.height = img.size
+        faces = eng.analyze(img)
+    except Exception as exc:  # keep the round usable if one photo is broken
+        photo.status = PhotoStatus.FAILED
+        photo.error = type(exc).__name__
+        photo.processed_at = datetime.now(UTC)
+        return
+    for f in faces:
+        db.add(
+            Detection(
+                photo_id=photo.id,
+                bbox=[round(v, 1) for v in f.bbox],
+                quality=f.quality,
+                embedding=f.embedding.tolist(),
+                model_version=eng.model_version,
+                decision=Decision.UNKNOWN,
+                expires_at=photo.expires_at,
+            )
+        )
+    try:
+        storage.put(preview_key(photo.storage_key), preview_jpeg(img), "image/jpeg")
+        photo.has_preview = True
+    except Exception:  # only a convenience: the app falls back to the original
+        photo.has_preview = False
+    photo.status = PhotoStatus.DONE
+    photo.processed_at = datetime.now(UTC)
+
+
+def _match_round(db: Session, round_id: int, version: str) -> None:
+    """(Re)match every face of the round. Quick, so the round stays locked while it runs."""
+    db.flush()
+    rnd = _lock_round(db, round_id)
     if rnd is None or rnd.status == RoundStatus.CONFIRMED:
         return
     sess = db.get(ClassSession, rnd.session_id)
     assert sess is not None
-    cls = db.get(Class, sess.class_id)
-    assert cls is not None
-    eng = engine()
-    storage = get_storage()
-
-    pending = db.scalars(
-        select(SessionPhoto).where(
-            SessionPhoto.round_id == round_id, SessionPhoto.status == PhotoStatus.PENDING
-        )
-    ).all()
-    for photo in pending:
-        try:
-            assert photo.storage_key is not None
-            img = load_image(storage.get(photo.storage_key))
-            photo.width, photo.height = img.size
-            for f in eng.analyze(img):
-                db.add(
-                    Detection(
-                        photo_id=photo.id,
-                        bbox=[round(v, 1) for v in f.bbox],
-                        quality=f.quality,
-                        embedding=f.embedding.tolist(),
-                        model_version=eng.model_version,
-                        decision=Decision.UNKNOWN,
-                        expires_at=photo.expires_at,
-                    )
-                )
-            photo.status = PhotoStatus.DONE
-        except Exception as exc:  # keep the round usable if one photo is broken
-            photo.status = PhotoStatus.FAILED
-            photo.error = type(exc).__name__
-        photo.processed_at = datetime.now(UTC)
-    db.flush()
-
     detections = list(
         db.scalars(
             select(Detection)
@@ -177,16 +224,16 @@ def _process_round(db: Session, round_id: int) -> None:
             .where(
                 SessionPhoto.round_id == round_id,
                 Detection.embedding.is_not(None),
-                Detection.model_version == eng.model_version,
+                Detection.model_version == version,
             )
-            .order_by(Detection.id)
+            .order_by(Detection.photo_id, Detection.id)
+            .execution_options(populate_existing=True)
         )
     )
-    gallery = class_gallery(db, cls.id, eng.model_version)
     matches = match_faces(
         [np.asarray(d.embedding, dtype=np.float32) for d in detections],
         [d.quality for d in detections],
-        gallery,
+        class_gallery(db, sess.class_id, version),
         thresholds(),
         groups=[d.photo_id for d in detections],
     )
@@ -195,12 +242,7 @@ def _process_round(db: Session, round_id: int) -> None:
         d.matched_student_id = m.student_id
         d.score = round(m.score, 4)
         d.decision = m.decision
-    still_pending = db.scalar(
-        select(SessionPhoto.id).where(
-            SessionPhoto.round_id == round_id, SessionPhoto.status == PhotoStatus.PENDING
-        )
-    )
-    if still_pending is None:
+    if not _has_pending(db, round_id):
         rnd.status = RoundStatus.REVIEW
 
 
@@ -390,8 +432,10 @@ def cleanup_expired() -> dict[str, int]:
             )
         ):
             assert photo.storage_key is not None
-            storage.delete(photo.storage_key)
+            for key in stored_keys(photo.storage_key):
+                storage.delete(key)
             photo.storage_key = None
+            photo.has_preview = False
             removed["photos"] += 1
         for det in db.scalars(
             select(Detection).where(Detection.expires_at <= now, Detection.embedding.is_not(None))

@@ -2010,6 +2010,7 @@
      "lecturer"
     ],
     "summary": "Photo Image",
+    "description": "The class photo; preview=true gives the small copy (the original if there is none).",
     "operationId": "photo_image_api_v1_photos__photo_id__image_get",
     "security": [
      {
@@ -2024,6 +2025,16 @@
       "schema": {
        "type": "integer",
        "title": "Photo Id"
+      }
+     },
+     {
+      "name": "preview",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "boolean",
+       "default": false,
+       "title": "Preview"
       }
      }
     ],
@@ -5258,6 +5269,17 @@
        }
       ],
       "title": "Url"
+     },
+     "preview_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Preview Url"
      }
     },
     "type": "object",

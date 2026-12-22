@@ -213,13 +213,16 @@ def add_photo(
     data: bytes,
     content_type: str,
 ) -> SessionPhoto:
-    if rnd.status == RoundStatus.CONFIRMED or sess.status == SessionStatus.CLOSED:
-        raise conflict("Lượt này đã xác nhận")
     if content_type == "image/heic":
         try:
             data, content_type = _to_jpeg(data), "image/jpeg"
         except Exception as exc:
             raise bad_request("Không đọc được ảnh HEIC") from exc
+    # Lock the round and read it again: a worker may have moved it to "review", or the lecturer
+    # confirmed it, since this request started.
+    db.refresh(rnd, with_for_update=True)
+    if rnd.status == RoundStatus.CONFIRMED or sess.status == SessionStatus.CLOSED:
+        raise conflict("Lượt này đã xác nhận")
     photo = SessionPhoto(round_id=rnd.id, expires_at=recognition.expiry_for(cls))
     db.add(photo)
     db.flush()

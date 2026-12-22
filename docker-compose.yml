@@ -33,9 +33,12 @@ x-api-env: &api-env
   GOOGLE_STUDENT_DOMAINS: ${GOOGLE_STUDENT_DOMAINS:-}
   GOOGLE_SELF_SIGNUP: ${GOOGLE_SELF_SIGNUP:-true}
 
+# `restart: unless-stopped` on everything that must run: without it a server reboot leaves the
+# site down until somebody runs `docker compose up -d`.
 services:
   postgres:
     image: pgvector/pgvector:pg16
+    restart: unless-stopped
     environment:
       POSTGRES_USER: attendance
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
@@ -48,6 +51,7 @@ services:
 
   redis:
     image: redis:7-alpine
+    restart: unless-stopped
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -65,6 +69,7 @@ services:
   api:
     build: { context: ., dockerfile: services/api/Dockerfile }
     image: attendance-api:local
+    restart: unless-stopped
     environment: *api-env
     volumes: [models:/home/app/.insightface, photos:/srv/api/data]
     depends_on:
@@ -78,7 +83,6 @@ services:
     build: { context: ., dockerfile: services/api/Dockerfile }
     image: attendance-api:local
     command: python -m app.worker.run
-    # Without a worker no photo is ever processed: bring it back after a crash or reboot.
     restart: unless-stopped
     # Each worker handles one job at a time; more workers = more selfies/photos at once.
     # Each loads the face model (~0.5-1 GB RAM); pair with ONNX_THREADS, see .env.example.
@@ -92,12 +96,14 @@ services:
 
   web:
     build: { context: apps/web }
+    restart: unless-stopped
     environment:
       API_INTERNAL_URL: http://api:8000
     depends_on: [api]
 
   caddy:
     image: caddy:2
+    restart: unless-stopped
     # On a server that already runs a web server on 80/443, set HTTP_BIND / HTTPS_BIND in .env
     ports: ["${HTTP_BIND:-80}:80", "${HTTPS_BIND:-443}:443"]
     environment:

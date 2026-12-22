@@ -114,7 +114,7 @@ def _stale_before() -> datetime:
 
 
 @router.post("/face-enrollment", response_model=EnrollmentJobOut, status_code=202)
-async def enroll_face(
+def enroll_face(
     request: Request,
     db: DB,
     user: StudentUser,
@@ -142,7 +142,7 @@ async def enroll_face(
     _fail_pending_jobs(db, st.id, "Quá thời gian chờ xử lý, vui lòng gửi lại", before=stale)
     if not (s.enrollment_min_photos <= len(files) <= s.enrollment_max_photos):
         raise bad_request(f"Cần từ {s.enrollment_min_photos} đến {s.enrollment_max_photos} ảnh")
-    images = [await read_image(f) for f in files]
+    images = [read_image(f) for f in files]
     job = EnrollmentJob(student_id=st.id, status="pending", storage_keys=[])
     db.add(job)
     db.flush()

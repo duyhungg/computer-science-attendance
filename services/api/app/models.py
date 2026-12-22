@@ -224,6 +224,8 @@ class SessionPhoto(Base):
         ForeignKey("attendance_rounds.id", ondelete="CASCADE"), index=True
     )
     storage_key: Mapped[str | None] = mapped_column(String(255))
+    # A smaller copy sits next to it in storage: services/photo_images.py preview_key().
+    has_preview: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     width: Mapped[int | None] = mapped_column(Integer)
     height: Mapped[int | None] = mapped_column(Integer)
     status: Mapped[str] = mapped_column(String(20), default=PhotoStatus.PENDING)

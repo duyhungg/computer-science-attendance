@@ -2,44 +2,102 @@
 
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
+import { ZoomInIcon, ZoomOutIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { protectedImageUrl } from "@/lib/api";
 import { DECISION_LABEL, DECISION_STROKE } from "@/lib/labels";
 import type { DetectionOut, RosterEntry } from "@/lib/types";
 
-export function PhotoWithBoxes({
-  url,
-  width,
-  height,
-  detections,
-  roster,
-}: {
+type Photo = {
   url: string;
+  /** A smaller copy: what the page shows. The original loads when the photo is opened. */
+  previewUrl?: string | null;
+  /** Size of the original, the coordinates of the boxes. */
   width: number;
   height: number;
   detections: DetectionOut[];
   roster: RosterEntry[];
-}) {
+};
+
+function useProtectedImage(url: string): string | null {
   const [src, setSrc] = useState<string | null>(null);
-  const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let objectUrl: string | null = null;
+    let gone = false;
     protectedImageUrl(url)
       .then((u) => {
+        if (gone) return URL.revokeObjectURL(u);
         objectUrl = u;
         setSrc(u);
       })
       .catch(() => setSrc(null));
     return () => {
+      gone = true;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [url]);
+  return src;
+}
 
+/** A class photo with a box around each face. Tap it to see the original, larger. */
+export function PhotoWithBoxes(props: Photo) {
+  const [open, setOpen] = useState(false);
+  const src = useProtectedImage(props.previewUrl ?? props.url);
+  if (!src) return <Skeleton className="w-full rounded-xl" style={{ aspectRatio: `${props.width} / ${props.height}` }} />;
+  return (
+    <>
+      <button
+        type="button"
+        aria-label="Xem ảnh lớn"
+        onClick={() => setOpen(true)}
+        className="block w-full cursor-zoom-in overflow-hidden rounded-xl border bg-muted outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      >
+        <Boxes {...props} src={src} animate />
+      </button>
+      {open && <PhotoViewer {...props} preview={src} onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+const ZOOMS = [1, 2, 3.5];
+
+function PhotoViewer({ preview, onClose, ...photo }: Photo & { preview: string; onClose: () => void }) {
+  const full = useProtectedImage(photo.url);
+  const [zoom, setZoom] = useState(0);
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[100dvh] max-w-[100vw] grid-cols-[minmax(0,1fr)] gap-3 p-3 sm:max-w-[min(1200px,96vw)] sm:p-5">
+        <DialogHeader className="pr-10">
+          <DialogTitle>Ảnh lớp</DialogTitle>
+          <DialogDescription>{full ? "Phóng to rồi kéo để xem từng khuôn mặt." : "Đang tải ảnh gốc…"}</DialogDescription>
+        </DialogHeader>
+        <div className="max-h-[75dvh] overflow-auto rounded-lg bg-muted">
+          <div style={{ width: `${ZOOMS[zoom] * 100}%` }}>
+            <Boxes {...photo} src={full ?? preview} />
+          </div>
+        </div>
+        <div className="flex justify-center gap-2">
+          <Button variant="outline" disabled={zoom === 0} onClick={() => setZoom(zoom - 1)}>
+            <ZoomOutIcon /> Thu nhỏ
+          </Button>
+          <Button variant="outline" disabled={zoom === ZOOMS.length - 1} onClick={() => setZoom(zoom + 1)}>
+            <ZoomInIcon /> Phóng to
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function Boxes({ src, width, height, detections, roster, animate = false }: Photo & { src: string; animate?: boolean }) {
+  const ref = useRef<HTMLDivElement>(null);
   // Boxes "lock on" one after another once the photo is shown.
   useGSAP(
     () => {
-      if (!src) return;
+      if (!animate) return;
       const mm = gsap.matchMedia();
       mm.add("(prefers-reduced-motion: no-preference)", () => {
         gsap.from("[data-box]", {
@@ -61,9 +119,8 @@ export function PhotoWithBoxes({
   const stroke = Math.max(2, width / 400);
   const font = Math.max(12, width / 55);
 
-  if (!src) return <Skeleton className="aspect-video w-full rounded-xl" />;
   return (
-    <div ref={ref} className="relative overflow-hidden rounded-xl border bg-muted">
+    <div ref={ref} className="relative" style={{ aspectRatio: `${width} / ${height}` }}>
       {/* eslint-disable-next-line @next/next/no-img-element -- protected blob URL */}
       <img src={src} alt="Ảnh lớp" className="w-full" />
       <svg viewBox={`0 0 ${width} ${height}`} className="absolute inset-0 h-full w-full" role="img" aria-label="Khuôn mặt nhận diện">

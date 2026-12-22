@@ -201,12 +201,13 @@ export function RoundPanel({
       <ErrorAlert error={error} />
 
       {result.photos.length > 0 && (
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {result.photos.map((p) =>
             p.url && p.width && p.height ? (
               <PhotoWithBoxes
                 key={p.id}
                 url={p.url}
+                previewUrl={p.preview_url}
                 width={p.width}
                 height={p.height}
                 detections={result.detections.filter((d) => d.photo_id === p.id)}
@@ -262,7 +263,7 @@ export function RoundPanel({
               <Input placeholder="Tìm sinh viên" className="pl-9" value={query} onChange={(e) => setQuery(e.target.value)} />
             </div>
           )}
-          <ul className="grid gap-2 sm:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {roster.map((s) => {
               const on = checked.has(s.id);
               return (

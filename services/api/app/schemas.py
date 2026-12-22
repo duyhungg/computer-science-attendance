@@ -177,6 +177,7 @@ class PhotoOut(ORM):
     height: int | None
     error: str | None
     url: str | None = None
+    preview_url: str | None = None
 
 
 class DetectionOut(ORM):

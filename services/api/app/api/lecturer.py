@@ -5,6 +5,7 @@ from urllib.parse import quote
 from fastapi import APIRouter, File, Form, Response, UploadFile
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
 
 from app.core import ratelimit
 from app.core.config import get_settings
@@ -62,6 +63,7 @@ from app.services import (
 )
 from app.services.access import class_for, round_for, session_for
 from app.services.audit import audit
+from app.services.photo_images import preview_key
 from app.services.roster_import import (
     AddStudentError,
     ParsedRoster,
@@ -103,8 +105,8 @@ def my_classes(db: DB, user: LecturerUser) -> list[Class]:
 MAX_ROSTER_BYTES = 5 * 1024 * 1024
 
 
-async def _parse_upload(file: UploadFile) -> ParsedRoster:
-    data = await file.read(MAX_ROSTER_BYTES + 1)
+def _parse_upload(file: UploadFile) -> ParsedRoster:
+    data = file.file.read(MAX_ROSTER_BYTES + 1)
     if len(data) > MAX_ROSTER_BYTES:
         raise bad_request("File quá lớn (tối đa 5 MB)")
     try:
@@ -193,10 +195,10 @@ def add_class_student(
 
 
 @router.post("/classes/import/preview", response_model=RosterPreview)
-async def preview_roster_import(
+def preview_roster_import(
     file: Annotated[UploadFile, File()], db: DB, user: LecturerUser
 ) -> RosterPreview:
-    roster = await _parse_upload(file)
+    roster = _parse_upload(file)
     codes = [s.student_code for s in roster.students]
     existing = set(db.scalars(select(Student.student_code).where(Student.student_code.in_(codes))))
     return RosterPreview(
@@ -213,7 +215,7 @@ async def preview_roster_import(
 
 
 @router.post("/classes/import", response_model=RosterImportResult, status_code=201)
-async def import_class_roster(
+def import_class_roster(
     file: Annotated[UploadFile, File()],
     course_code: Annotated[str, Form(min_length=1, max_length=50)],
     name: Annotated[str, Form(min_length=1, max_length=255)],
@@ -222,7 +224,7 @@ async def import_class_roster(
     db: DB,
     user: LecturerUser,
 ) -> RosterImportResult:
-    roster = await _parse_upload(file)
+    roster = _parse_upload(file)
     cls, accounts = import_roster(
         db,
         roster,
@@ -418,33 +420,47 @@ def resolve_appeal(appeal_id: int, body: AppealResolveIn, db: DB, user: Lecturer
 
 
 @router.post("/rounds/{round_id}/photos", response_model=PhotoOut, status_code=202)
-async def upload_photo(
+def upload_photo(
     round_id: int, db: DB, user: LecturerUser, file: Annotated[UploadFile, File()]
 ) -> PhotoOut:
     ratelimit.check("upload", str(user.id), get_settings().rate_upload_per_user)
+    # A plain `def` on purpose: a handler waiting for the database must hold up a thread, not
+    # the event loop with every other user's request on it.
     rnd, sess, cls = round_for(db, user, round_id)
-    data, ctype = await read_image(file)
+    data, ctype = read_image(file)
     photo = session_service.add_photo(db, rnd, sess, cls, data, ctype)
     enqueue(recognition.process_round, round_id)
     db.refresh(photo)
     return PhotoOut.model_validate(photo)
 
 
-@router.get("/photos/{photo_id}/image")
-def photo_image(photo_id: int, db: DB, user: LecturerUser) -> Response:
+_PRIVATE_IMAGE = {"Cache-Control": "private, max-age=300", "X-Content-Type-Options": "nosniff"}
+
+
+def _photo_for(db: Session, user: User, photo_id: int) -> SessionPhoto:
+    """A photo that still exists, of a class this lecturer teaches."""
     photo = db.get(SessionPhoto, photo_id)
     if photo is None or photo.storage_key is None:
         raise not_found("Ảnh không còn")
     round_for(db, user, photo.round_id)
+    return photo
+
+
+@router.get("/photos/{photo_id}/image")
+def photo_image(photo_id: int, db: DB, user: LecturerUser, preview: bool = False) -> Response:
+    """The class photo; preview=true gives the small copy (the original if there is none)."""
+    photo = _photo_for(db, user, photo_id)
+    assert photo.storage_key is not None
+    key = preview_key(photo.storage_key) if preview and photo.has_preview else photo.storage_key
     storage = get_storage()
-    url = storage.url(photo.storage_key)
+    url = storage.url(key)
     if url:
         return Response(status_code=307, headers={"Location": url})
-    data = storage.get(photo.storage_key)
+    data = storage.get(key)
     return Response(
         data,
         media_type=sniff_type(data) or "application/octet-stream",
-        headers={"Cache-Control": "private, max-age=300", "X-Content-Type-Options": "nosniff"},
+        headers=_PRIVATE_IMAGE,
     )
 
 
@@ -455,7 +471,9 @@ def round_result(round_id: int, db: DB, user: LecturerUser) -> RoundResult:
     photo_out = []
     for p in view.photos:
         po = PhotoOut.model_validate(p)
-        po.url = f"/api/v1/photos/{p.id}/image" if p.storage_key else None
+        if p.storage_key:
+            po.url = f"/api/v1/photos/{p.id}/image"
+            po.preview_url = f"{po.url}?preview=true"
         photo_out.append(po)
     return RoundResult(
         round=RoundOut.model_validate(rnd),

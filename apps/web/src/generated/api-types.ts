@@ -604,7 +604,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Photo Image */
+        /**
+         * Photo Image
+         * @description The class photo; preview=true gives the small copy (the original if there is none).
+         */
         get: operations["photo_image_api_v1_photos__photo_id__image_get"];
         put?: never;
         post?: never;
@@ -1729,6 +1732,8 @@ export interface components {
             error: string | null;
             /** Url */
             url?: string | null;
+            /** Preview Url */
+            preview_url?: string | null;
         };
         /** RefreshIn */
         RefreshIn: {
@@ -3336,7 +3341,9 @@ export interface operations {
     };
     photo_image_api_v1_photos__photo_id__image_get: {
         parameters: {
-            query?: never;
+            query?: {
+                preview?: boolean;
+            };
             header?: never;
             path: {
                 photo_id: number;

@@ -22,19 +22,37 @@ export function isImage(f: File): boolean {
   return f.type.startsWith("image/") || /\.(heic|heif)$/i.test(f.name);
 }
 
-/** Uploads class photos to a round, one by one. */
+/** Photos sent at the same time: a phone's uplink gains little from more. */
+const PARALLEL_UPLOADS = 2;
+
+/** Uploads class photos to a round, a couple at a time. Stops at the first failure. */
 export async function uploadClassPhotos(
   roundId: number,
   files: File[],
   onProgress?: (done: number, total: number) => void,
 ): Promise<void> {
   const list = files.filter(isImage);
-  for (const [i, f] of list.entries()) {
-    const fd = new FormData();
-    fd.append("file", await prepare(f));
-    await api(`/rounds/${roundId}/photos`, { method: "POST", body: fd });
-    onProgress?.(i + 1, list.length);
+  let next = 0;
+  let done = 0;
+  let failed = false;
+  async function sender(): Promise<void> {
+    while (!failed && next < list.length) {
+      const f = list[next++];
+      try {
+        const fd = new FormData();
+        fd.append("file", await prepare(f));
+        await api(`/rounds/${roundId}/photos`, { method: "POST", body: fd });
+      } catch (e) {
+        failed = true;
+        throw e;
+      }
+      onProgress?.(++done, list.length);
+    }
   }
+  // Wait for every sender, so nothing is still uploading when the caller hears of a failure.
+  const results = await Promise.allSettled(Array.from({ length: PARALLEL_UPLOADS }, sender));
+  const bad = results.find((r) => r.status === "rejected");
+  if (bad) throw bad.reason;
 }
 
 export function newRound(sessionId: number | string): Promise<{ id: number }> {
