@@ -13,6 +13,10 @@ type Facing = "environment" | "user";
 // mirrored too, or they look flipped left-right to the student. Display only.
 const frontCameraShots = new WeakSet<File>();
 
+export function markFrontCameraShot(file: File): void {
+  frontCameraShots.add(file);
+}
+
 /** Whether to show this file mirrored: a front-camera shot taken in the live viewfinder. */
 export function showMirrored(file: File): boolean {
   return frontCameraShots.has(file);
@@ -23,7 +27,7 @@ export function liveCameraSupported(): boolean {
   return typeof window !== "undefined" && window.isSecureContext && !!navigator.mediaDevices?.getUserMedia;
 }
 
-function cameraError(err: unknown): string {
+export function cameraError(err: unknown): string {
   const name = err instanceof DOMException ? err.name : "";
   if (name === "NotAllowedError" || name === "SecurityError")
     return "Trình duyệt đang chặn camera. Bấm biểu tượng ổ khoá trên thanh địa chỉ để cho phép, hoặc dùng camera của máy bên dưới.";

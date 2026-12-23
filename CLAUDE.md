@@ -129,7 +129,7 @@ python eval/run.py --engine insightface   # đánh giá model trên tập kiểm
 python eval/synthetic.py                  # dựng tập kiểm thử tổng hợp (DigiFace-1M) khi chưa có ảnh thật
 python eval/class_month.py --out ../attendance-testdata/class60-month   # 1 lớp 60 SV, 1 tháng (tổng hợp)
 python eval/run_month.py --data ../attendance-testdata/class60-month    # chạy cả pipeline, ghi results/report.md
-cd apps/web && npm run lint && npm run typecheck && npm run build
+cd apps/web && npm run lint && npm run typecheck && npm test && npm run build
 ```
 
 (Cập nhật mục này khi lệnh thật thay đổi.)

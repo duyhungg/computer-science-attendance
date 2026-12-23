@@ -7,6 +7,7 @@ import {
   ImageUpIcon,
   Loader2Icon,
   MessageSquareWarningIcon,
+  ScanFaceIcon,
   ShieldCheckIcon,
   Trash2Icon,
   UserRoundIcon,
@@ -17,7 +18,8 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { EmptyState, ErrorAlert, PageHeader, StatusBadge } from "@/components/app";
-import { showMirrored, useCameraCapture } from "@/components/CameraCapture";
+import { liveCameraSupported, showMirrored, useCameraCapture } from "@/components/CameraCapture";
+import { GuidedSelfies, type PoseShot } from "@/components/GuidedSelfies";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { StatusBar } from "@/components/charts";
 import { JoinClassCard } from "@/components/join";
@@ -40,6 +42,7 @@ import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { api, upload } from "@/lib/api";
+import { POSE_STEPS, type PoseId } from "@/lib/faceGuide";
 import { shrinkImage } from "@/lib/image";
 import { attendanceRate, formatClock, formatTime } from "@/lib/labels";
 import type { AppealOut, Me, MyAttendanceRow } from "@/lib/types";
@@ -58,7 +61,14 @@ type EnrollStatus = {
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const MIN_PHOTOS = 3;
 const MAX_PHOTOS = 5;
-const POSES = ["Nhìn thẳng", "Hơi quay trái", "Hơi quay phải", "Hơi ngẩng lên", "Hơi cúi xuống"];
+const POSES = POSE_STEPS.map((s) => s.label);
+
+// The pose of a photo taken by the guide, so taking one out only asks for that one again.
+const poseOfFile = new WeakMap<File, PoseId>();
+const poseOrder = (f: File) => {
+  const pose = poseOfFile.get(f);
+  return pose ? POSE_STEPS.findIndex((s) => s.id === pose) : POSE_STEPS.length;
+};
 
 function SelfiePicker({ files, setFiles }: { files: File[]; setFiles: (f: File[]) => void }) {
   const previews = useMemo(() => files.map((f) => URL.createObjectURL(f)), [files]);
@@ -72,8 +82,27 @@ function SelfiePicker({ files, setFiles }: { files: File[]; setFiles: (f: File[]
     hint: `Chụp ${MIN_PHOTOS}–${MAX_PHOTOS} ảnh, mỗi ảnh một tư thế: ${POSES.join(", ").toLowerCase()}. Đủ sáng, không đeo khẩu trang hay kính râm.`,
   });
   const picker = useRef<HTMLInputElement>(null);
+  const [guided, setGuided] = useState(false);
+  const taken = new Set(files.map((f) => poseOfFile.get(f)));
+  // What is still to be taken. Photos chosen from the phone have no known pose: they just count.
+  const missing = POSE_STEPS.filter((s) => !taken.has(s.id)).slice(0, MAX_PHOTOS - files.length);
+
+  function addShots(shots: PoseShot[]) {
+    if (!shots.length) return;
+    for (const s of shots) poseOfFile.set(s.file, s.pose);
+    // Looking straight goes first: the server compares the others with the first photo.
+    setFiles([...files, ...shots.map((s) => s.file)].sort((a, b) => poseOrder(a) - poseOrder(b)).slice(0, MAX_PHOTOS));
+  }
+  const start = () => (liveCameraSupported() ? setGuided(true) : camera.start());
+
   return (
-    <div className="space-y-2">
+    <div className="space-y-3">
+      {files.length < MAX_PHOTOS && (
+        <Button type="button" variant={files.length < MIN_PHOTOS ? "default" : "outline"} className="h-12 w-full text-base" onClick={start}>
+          <ScanFaceIcon className="size-5" />
+          {files.length === 0 ? "Bắt đầu chụp khuôn mặt" : `Chụp tiếp ${missing.length} tư thế còn lại`}
+        </Button>
+      )}
       <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
         {Array.from({ length: MAX_PHOTOS }, (_, i) => {
           const url = previews[i];
@@ -107,7 +136,7 @@ function SelfiePicker({ files, setFiles }: { files: File[]; setFiles: (f: File[]
               )}
             >
               <CameraIcon className="size-5" />
-              {POSES[i]}
+              {missing[i - files.length]?.label ?? POSES[i]}
               {i >= MIN_PHOTOS && <span className="opacity-70">(tuỳ chọn)</span>}
             </button>
           );
@@ -115,8 +144,11 @@ function SelfiePicker({ files, setFiles }: { files: File[]; setFiles: (f: File[]
             <DropdownMenu key={i} modal={false}>
               <DropdownMenuTrigger asChild>{slot}</DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-52">
+                <DropdownMenuItem onSelect={start}>
+                  <ScanFaceIcon /> Chụp theo hướng dẫn
+                </DropdownMenuItem>
                 <DropdownMenuItem onSelect={camera.start}>
-                  <CameraIcon /> Chụp ảnh bằng camera
+                  <CameraIcon /> Tự chụp từng ảnh
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => picker.current?.click()}>
                   <ImageUpIcon /> Tải ảnh có sẵn lên
@@ -128,7 +160,11 @@ function SelfiePicker({ files, setFiles }: { files: File[]; setFiles: (f: File[]
           );
         })}
       </div>
-      <p className="text-xs text-muted-foreground">Bấm vào ô trống để chụp selfie hoặc tải ảnh có sẵn lên.</p>
+      <p className="text-xs text-muted-foreground">
+        {files.length === 0
+          ? "Chỉ cần quay mặt theo hướng dẫn, ảnh tự chụp khi đúng tư thế. Muốn tự chụp hoặc tải ảnh có sẵn: bấm vào ô trống đầu tiên."
+          : "Xem lại ảnh. Ảnh nào chưa ổn thì bấm dấu × để chụp lại, xong rồi bấm gửi."}
+      </p>
       <input
         ref={picker}
         type="file"
@@ -143,6 +179,22 @@ function SelfiePicker({ files, setFiles }: { files: File[]; setFiles: (f: File[]
         }}
       />
       {camera.element}
+      {guided && (
+        <GuidedSelfies
+          steps={missing}
+          optionalFrom={Math.max(0, MIN_PHOTOS - files.length)}
+          onDone={(shots) => {
+            setGuided(false);
+            addShots(shots);
+          }}
+          onManual={(shots, failed) => {
+            setGuided(false);
+            addShots(shots);
+            if (failed) toast.info("Máy này chưa dùng được chụp theo hướng dẫn. Bạn tự chụp từng ảnh nhé.");
+            camera.start();
+          }}
+        />
+      )}
     </div>
   );
 }
